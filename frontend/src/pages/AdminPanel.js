@@ -6,12 +6,10 @@ import { Input } from '../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
 import {  LogOut, Calendar, Users, Package, Clock, Settings, Gift } from 'lucide-react';
-import FullCalendar from '@fullcalendar/react';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import '@fullcalendar/core/index.css';
-import '@fullcalendar/daygrid/index.css';
-import '@fullcalendar/timegrid/index.css';
+// Commented out FullCalendar for MVP - can be re-enabled after CSS fix
+// import FullCalendar from '@fullcalendar/react';
+// import timeGridPlugin from '@fullcalendar/timegrid';
+// import interactionPlugin from '@fullcalendar/interaction';
 import api from '../api';
 
 export default function AdminPanel() {
