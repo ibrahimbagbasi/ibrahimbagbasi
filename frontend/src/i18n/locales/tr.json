@@ -1,0 +1,222 @@
+{
+  "common": {
+    "salon": "Salon",
+    "loading": "Yükleniyor...",
+    "error": "Hata",
+    "success": "Başarılı",
+    "cancel": "İptal",
+    "save": "Kaydet",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "back": "Geri",
+    "next": "İleri",
+    "confirm": "Onayla",
+    "currency": "₺",
+    "minutes": "dk",
+    "logout": "Çıkış Yap"
+  },
+  "nav": {
+    "services": "Hizmetler",
+    "bookNow": "Randevu Al",
+    "signIn": "Giriş Yap",
+    "dashboard": "Panel"
+  },
+  "landing": {
+    "hero": {
+      "title": "Premium\nKuaför\nDeneyimi",
+      "subtitle": "Uzman stilistlerle randevunuzu alın. Profesyonel hizmet, premium sonuçlar.",
+      "getStarted": "Başlayın",
+      "viewServices": "Hizmetleri Görüntüle"
+    },
+    "features": {
+      "title": "Neden Bizi Seçmelisiniz",
+      "easyBooking": {
+        "title": "Kolay Randevu",
+        "description": "Anında randevu alın. Hizmetinizi, stilistinizi ve zaman dilimini dakikalar içinde seçin."
+      },
+      "expertStaff": {
+        "title": "Uzman Kadro",
+        "description": "Deneyimli stilistlerimiz kişiselleştirilmiş hizmetle premium sonuçlar sunar."
+      },
+      "loyaltyRewards": {
+        "title": "Sadakat Ödülleri",
+        "description": "Her ziyaretinizde puan kazanın ve gelecek randevularınızda indirim olarak kullanın."
+      }
+    },
+    "cta": {
+      "title": "Randevu Almaya Hazır mısınız?",
+      "subtitle": "Yüzlerce memnun müşterimize katılın. Randevunuzu bugün alın.",
+      "bookAppointment": "Randevu Al"
+    },
+    "footer": {
+      "hours": "Çalışma Saatleri",
+      "weekdays": "Pzt-Cum: 09:00 - 18:00",
+      "saturday": "Cmt: 10:00 - 16:00",
+      "contact": "İletişim",
+      "location": "İstanbul, Türkiye",
+      "copyright": "© 2025 Salon. Tüm hakları saklıdır."
+    }
+  },
+  "auth": {
+    "welcome": "Hoş Geldiniz",
+    "subtitle": "Randevu almak için giriş yapın",
+    "login": "Giriş Yap",
+    "register": "Kayıt Ol",
+    "email": "E-posta",
+    "phone": "Telefon",
+    "password": "Şifre",
+    "fullName": "Ad Soyad",
+    "signIn": "Giriş Yap",
+    "signingIn": "Giriş yapılıyor...",
+    "sendOTP": "Kod Gönder",
+    "sending": "Gönderiliyor...",
+    "verifyCode": "Kodu Doğrula",
+    "verificationCode": "Doğrulama Kodu",
+    "verifying": "Doğrulanıyor...",
+    "resendOTP": "Kodu Tekrar Gönder",
+    "createAccount": "Hesap Oluştur",
+    "creatingAccount": "Hesap oluşturuluyor...",
+    "phonePlaceholder": "+90...",
+    "codePlaceholder": "6 haneli kod",
+    "loginSuccess": "Giriş başarılı!",
+    "registerSuccess": "Kayıt başarılı!",
+    "loginFailed": "Giriş başarısız",
+    "registerFailed": "Kayıt başarısız",
+    "otpSent": "Doğrulama kodu gönderildi",
+    "otpFailed": "Kod gönderilemedi",
+    "invalidOTP": "Geçersiz veya süresi dolmuş kod"
+  },
+  "services": {
+    "title": "Hizmetlerimiz",
+    "all": "Tümü",
+    "haircut": "Saç Kesimi",
+    "beard": "Sakal",
+    "shave": "Tıraş",
+    "color": "Boya",
+    "treatment": "Bakım",
+    "bookService": "Bu Hizmeti Ayırt",
+    "duration": "Süre",
+    "price": "Fiyat"
+  },
+  "booking": {
+    "title": "Randevu Al",
+    "selectService": "Bir Hizmet Seçin",
+    "selectStaff": "Stilistinizi Seçin",
+    "selectDateTime": "Tarih ve Saat Seçin",
+    "confirmPayment": "Onayla ve Öde",
+    "noPreference": "Tercihim Yok",
+    "noPreferenceDesc": "En erken müsait stilisti atayacağız",
+    "date": "Tarih",
+    "availableTimes": "Müsait Saatler",
+    "noSlots": "Uygun saat yok",
+    "appointmentSummary": "Randevu Özeti",
+    "service": "Hizmet",
+    "stylist": "Stilist",
+    "dateTime": "Tarih ve Saat",
+    "total": "Toplam",
+    "couponCode": "İndirim Kodu (opsiyonel)",
+    "couponPlaceholder": "İndirim kodunu girin",
+    "note": "Not (opsiyonel)",
+    "notePlaceholder": "Özel bir isteğiniz var mı?",
+    "confirmBook": "Onayla ve Öde",
+    "processing": "İşleniyor...",
+    "anyAvailable": "Müsait olan",
+    "at": "saat"
+  },
+  "dashboard": {
+    "title": "Panel",
+    "welcome": "Hoş geldiniz",
+    "newAppointment": "Yeni Randevu",
+    "calendarSubscription": "Takvim Aboneliği",
+    "calendarDesc": "Randevularınız takviminize abone olun. Otomatik güncellenir.",
+    "copyURL": "URL'yi Kopyala",
+    "calendarURLCopied": "Takvim URL'si kopyalandı!",
+    "calendarInstructions": "Bu URL'yi takvim uygulamanıza ekleyin (Apple Takvim, Google Takvim vb.)",
+    "yourAppointments": "Randevularınız",
+    "noAppointments": "Henüz randevunuz yok",
+    "bookFirst": "İlk Randevunuzu Alın",
+    "with": "ile",
+    "status": "Durum",
+    "time": "Saat",
+    "downloadICS": "ICS İndir",
+    "cancelAppointment": "İptal Et",
+    "confirmCancel": "Bu randevuyu iptal etmek istediğinizden emin misiniz?",
+    "appointmentCancelled": "Randevu iptal edildi",
+    "cancelFailed": "İptal başarısız"
+  },
+  "admin": {
+    "panel": "Yönetim Paneli",
+    "dashboard": "Panel",
+    "calendar": "Takvim",
+    "appointments": "Randevular",
+    "services": "Hizmetler",
+    "staff": "Personel",
+    "totalAppointments": "Toplam Randevular",
+    "pendingApproval": "Onay Bekleyen",
+    "activeStaff": "Aktif Personel",
+    "upcomingAppointments": "Yaklaşan Randevular",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "complete": "Tamamla",
+    "allAppointments": "Tüm Randevular",
+    "customer": "Müşteri",
+    "service": "Hizmet",
+    "dateTime": "Tarih/Saat",
+    "status": "Durum",
+    "actions": "İşlemler",
+    "addService": "Hizmet Ekle",
+    "addStaff": "Personel Ekle",
+    "staffMembers": "Personel Üyeleri",
+    "specialties": "uzmanlık",
+    "appointmentApproved": "Randevu onaylandı",
+    "appointmentRejected": "Randevu reddedildi",
+    "appointmentCompleted": "Randevu tamamlandı olarak işaretlendi",
+    "approvalFailed": "Onaylama başarısız",
+    "rejectionReason": "Ret nedeni:",
+    "weeklyCalendar": "Haftalık Takvim",
+    "calendarNote": "Sürükle-bırak takvim görünümü tam sürümde mevcut. Şimdilik randevuları yönetmek için randevu listesini kullanın."
+  },
+  "status": {
+    "pending": "Beklemede",
+    "approved": "Onaylandı",
+    "rejected": "Reddedildi",
+    "cancelled": "İptal Edildi",
+    "completed": "Tamamlandı",
+    "no_show": "Gelmedi"
+  },
+  "payment": {
+    "success": {
+      "processing": "Ödeme İşleniyor...",
+      "wait": "Lütfen ödemenizi onaylarken bekleyin.",
+      "completed": "Ödeme Başarılı!",
+      "confirmed": "Randevunuz onaylandı.",
+      "viewAppointments": "Randevuları Görüntüle",
+      "error": "Ödeme Hatası",
+      "errorMessage": "Ödemenizi işlerken bir sorun oluştu.",
+      "backToDashboard": "Panele Dön"
+    },
+    "cancelled": {
+      "title": "Ödeme İptal Edildi",
+      "message": "Ödemeniz iptal edildi. Herhangi bir ücret alınmadı.",
+      "tryAgain": "Tekrar Dene"
+    }
+  },
+  "errors": {
+    "required": "Bu alan zorunludur",
+    "invalidEmail": "Geçersiz e-posta adresi",
+    "invalidPhone": "Geçersiz telefon numarası",
+    "loadFailed": "Yükleme başarısız",
+    "saveFailed": "Kaydetme başarısız",
+    "genericError": "Bir hata oluştu",
+    "networkError": "Ağ hatası. Lütfen tekrar deneyin."
+  },
+  "notifications": {
+    "appointmentCreated": "Randevunuz oluşturuldu",
+    "appointmentApproved": "Randevunuz onaylandı!",
+    "appointmentRejected": "Randevu talebiniz reddedildi",
+    "appointmentCancelled": "Randevunuz iptal edildi",
+    "appointmentRescheduled": "Randevunuz yeniden planlandı",
+    "reminder24h": "Yarın randevunuz var",
+    "reminder2h": "2 saat sonra randevunuz var"
+  }
+}
