@@ -1,7 +1,13 @@
 from typing import Optional
 import os
 from datetime import datetime, timezone
+from dotenv import load_dotenv
+from pathlib import Path
 from database import get_db
+
+# Load environment variables
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
 from emergentintegrations.payments.stripe.checkout import (
     StripeCheckout,
     CheckoutSessionRequest,
