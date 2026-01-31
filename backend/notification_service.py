@@ -105,13 +105,13 @@ class NotificationService:
             "whatsapp": WhatsAppProvider()
         }
         self.templates = {
-            "APPT_CREATED": "Your appointment has been created for {serviceName} with {staffName} on {date} at {time}. {manageLink}",
-            "APPT_APPROVED": "Your appointment has been approved! {serviceName} with {staffName} on {date} at {time}. {manageLink}",
-            "APPT_REJECTED": "Your appointment request has been rejected. Reason: {reason}. {manageLink}",
-            "APPT_CANCELLED": "Your appointment has been cancelled. {reason} {manageLink}",
-            "APPT_RESCHEDULED": "Your appointment has been rescheduled to {date} at {time}. {serviceName} with {staffName}. {manageLink}",
-            "REMINDER_24H": "Reminder: You have an appointment tomorrow at {time} for {serviceName} with {staffName}. {manageLink}",
-            "REMINDER_2H": "Reminder: Your appointment is in 2 hours at {time} for {serviceName} with {staffName}. {manageLink}",
+            "APPT_CREATED": "Randevunuz oluşturuldu: {serviceName}, {staffName} ile {date} tarihinde saat {time}. {manageLink}",
+            "APPT_APPROVED": "Randevunuz onaylandı! {serviceName}, {staffName} ile {date} tarihinde saat {time}. {manageLink}",
+            "APPT_REJECTED": "Randevu talebiniz reddedildi. Sebep: {reason}. {manageLink}",
+            "APPT_CANCELLED": "Randevunuz iptal edildi. {reason} {manageLink}",
+            "APPT_RESCHEDULED": "Randevunuz {date} tarihine, saat {time}'e alındı. {serviceName}, {staffName} ile. {manageLink}",
+            "REMINDER_24H": "Hatırlatma: Yarın saat {time}'de randevunuz var - {serviceName}, {staffName} ile. {manageLink}",
+            "REMINDER_2H": "Hatırlatma: 2 saat sonra saat {time}'de randevunuz var - {serviceName}, {staffName} ile. {manageLink}",
         }
     
     def format_template(self, template_key: str, variables: Dict) -> str:
