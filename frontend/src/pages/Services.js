@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, DollarSign } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Clock } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import { formatCurrency } from '../utils/formatters';
 import api from '../api';
 import { toast } from 'sonner';
 
 export default function Services() {
+  const { t } = useTranslation();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -19,7 +22,7 @@ export default function Services() {
       const response = await api.get('/services');
       setServices(response.data);
     } catch (error) {
-      toast.error('Failed to load services');
+      toast.error(t('errors.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -33,14 +36,14 @@ export default function Services() {
       {/* Navigation */}
       <nav className="fixed top-0 w-full z-50 border-b border-border/10 backdrop-blur-md bg-background/80">
         <div className="px-6 md:px-12 lg:px-24 py-4 flex justify-between items-center">
-          <Link to="/" className="text-2xl font-heading font-light tracking-tight">Salon</Link>
+          <Link to="/" className="text-2xl font-heading font-light tracking-tight">{t('common.salon')}</Link>
           <div className="flex gap-6 items-center">
             <Link to="/auth" className="text-sm uppercase tracking-widest hover:text-accent transition-colors">
-              Sign In
+              {t('nav.signIn')}
             </Link>
             <Link to="/book">
               <Button className="bg-primary text-primary-foreground h-12 px-8 rounded-full text-sm uppercase tracking-widest">
-                Book Now
+                {t('nav.bookNow')}
               </Button>
             </Link>
           </div>
@@ -49,7 +52,7 @@ export default function Services() {
 
       <div className="pt-32 pb-24 px-6 md:px-12 lg:px-24">
         <div className="max-w-7xl mx-auto">
-          <h1 className="text-5xl md:text-7xl font-heading font-light tracking-tight mb-8">Our Services</h1>
+          <h1 className="text-5xl md:text-7xl font-heading font-light tracking-tight mb-8">{t('services.title')}</h1>
           
           {/* Filter */}
           <div className="flex gap-4 mb-12 overflow-x-auto" data-testid="service-filter">
@@ -64,14 +67,14 @@ export default function Services() {
                 } rounded-full`}
                 data-testid={`filter-${cat}`}
               >
-                {cat}
+                {cat === 'all' ? t('services.all') : cat}
               </button>
             ))}
           </div>
 
           {/* Services Grid */}
           {loading ? (
-            <div className="text-center py-12">Loading services...</div>
+            <div className="text-center py-12">{t('common.loading')}</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {filteredServices.map((service) => (
@@ -92,11 +95,10 @@ export default function Services() {
                   <div className="flex items-center gap-6 mb-6">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Clock className="w-4 h-4" strokeWidth={1.5} />
-                      {service.durationMin} min
+                      {service.durationMin} {t('common.minutes')}
                     </div>
                     <div className="flex items-center gap-2 text-lg font-medium text-accent">
-                      <DollarSign className="w-5 h-5" strokeWidth={1.5} />
-                      {service.price}
+                      {formatCurrency(service.price)}
                     </div>
                   </div>
                   <Link to={`/book?service=${service.id}`}>
@@ -104,14 +106,13 @@ export default function Services() {
                       className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 rounded-full text-sm uppercase tracking-widest"
                       data-testid={`book-service-${service.id}`}
                     >
-                      Book This Service
+                      {t('services.bookService')}
                     </Button>
                   </Link>
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          )}</div>
       </div>
     </div>
   );
