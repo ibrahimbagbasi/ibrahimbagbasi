@@ -577,6 +577,10 @@ async def stripe_webhook(request: Request):
         raise HTTPException(400, str(e))
 
 
+# Import and include admin routes
+from admin_routes import router as admin_router
+api_router.include_router(admin_router)
+
 # Include the router in the main app
 app.include_router(api_router)
 
