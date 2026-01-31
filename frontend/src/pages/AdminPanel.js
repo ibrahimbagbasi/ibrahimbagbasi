@@ -9,6 +9,9 @@ import {  LogOut, Calendar, Users, Package, Clock, Settings, Gift } from 'lucide
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
+import '@fullcalendar/core/index.css';
+import '@fullcalendar/daygrid/index.css';
+import '@fullcalendar/timegrid/index.css';
 import api from '../api';
 
 export default function AdminPanel() {
