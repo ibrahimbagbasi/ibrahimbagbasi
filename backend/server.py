@@ -43,6 +43,13 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# Health check endpoint (outside /api prefix)
+@app.get("/api/health")
+async def health_check():
+    """Health check endpoint for Docker and monitoring"""
+    return {"ok": True, "status": "healthy"}
+
+
 @app.on_event("startup")
 async def startup_db():
     await connect_db()
