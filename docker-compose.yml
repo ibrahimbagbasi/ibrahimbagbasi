@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: salon_mongo_prod
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: salon_booking
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - salon_network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/salon_booking --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: salon_backend_prod
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URL=mongodb://mongo:27017
+      - DB_NAME=salon_booking
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+      - JWT_SECRET=your-secret-key-change-in-production-32-chars-min
+      - JWT_ALGORITHM=HS256
+      - JWT_EXPIRATION_HOURS=720
+      - TIMEZONE=Europe/Istanbul
+      - STRIPE_API_KEY=sk_test_emergent
+      - TWILIO_ACCOUNT_SID=
+      - TWILIO_AUTH_TOKEN=
+      - TWILIO_PHONE_NUMBER=
+      - TWILIO_WHATSAPP_NUMBER=
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - salon_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:8000
+    container_name: salon_frontend_prod
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - salon_network
+
+volumes:
+  mongo_data:
+    driver: local
+
+networks:
+  salon_network:
+    driver: bridge
