@@ -173,30 +173,68 @@ export default function AIProviders() {
     setTestResult(null);
 
     try {
-      // For now, skip actual connection test and directly load catalog
-      // Real connection test can be done after provider is saved
-      
+      // Create temporary provider for testing
+      const testPayload = {
+        provider_type: formData.provider_type,
+        provider_family: formData.provider_family,
+        provider_name: `__temp_test_${Date.now()}`,
+        model_name: formData.model_name || 'test-model',
+        api_base_url: formData.api_base_url,
+        api_key: formData.api_key,
+        api_secret: formData.api_secret,
+        scope: 'system',
+        is_active: false
+      };
+
+      const createResponse = await api.post('/api/admin/ai-providers', testPayload);
+      const tempProviderId = createResponse.data.id;
+      setEditingProviderId(tempProviderId);
+
+      // Test connection
       toast({
-        title: '🔍 Modeller yükleniyor...',
-        description: 'Katalog kontrol ediliyor'
+        title: '🔍 Bağlantı test ediliyor...',
+        description: 'Provider credentials doğrulanıyor'
       });
 
-      // Load catalog models
-      await loadCatalogModels();
-      
+      const testResponse = await api.post(`/api/admin/ai-providers/${tempProviderId}/test`);
+      setTestResult(testResponse.data);
       setConnectionTested(true);
-      setTestResult({ 
-        success: true, 
-        message: 'Model listesi yüklendi (Gerçek bağlantı testi kaydetme sonrası yapılacak)' 
-      });
+
+      if (testResponse.data.success) {
+        toast({
+          title: '✅ Bağlantı Başarılı',
+          description: 'Model listesi yükleniyor...'
+        });
+
+        // Auto-fetch models after successful test
+        if (providerInfo.supports_model_fetch) {
+          await handleFetchModels(tempProviderId);
+        } else {
+          await loadCatalogModels();
+        }
+      } else {
+        toast({
+          variant: 'destructive',
+          title: '❌ Bağlantı Başarısız',
+          description: testResponse.data.message
+        });
+        
+        // Still allow catalog fallback
+        await loadCatalogModels();
+      }
 
     } catch (error) {
-      setTestResult({ success: false, message: 'Model listesi yüklenemedi' });
+      setTestResult({ success: false, message: error.response?.data?.detail || 'Test başarısız' });
+      setConnectionTested(true);
+      
       toast({
         variant: 'destructive',
-        title: 'Hata',
-        description: 'Model listesi yüklenemedi'
+        title: 'Test Hatası',
+        description: error.response?.data?.detail || 'Bağlantı test edilemedi'
       });
+      
+      // Fallback to catalog
+      await loadCatalogModels();
     } finally {
       setTestingId(null);
     }
@@ -315,19 +353,16 @@ export default function AIProviders() {
     try {
       setLoading(true);
 
-      if (editingProviderId) {
-        // Update existing temp provider
-        await api.post('/api/admin/ai-providers', {
-          ...formData,
-          is_active: formData.is_active
-        });
-        
-        // Delete temp provider if different
-        // (The endpoint handles upsert based on name+model+scope)
-      } else {
-        // Create new
-        await api.post('/api/admin/ai-providers', formData);
+      // Delete temp test provider if exists
+      if (editingProviderId && formData.provider_name.startsWith('__temp_test_')) {
+        await api.delete(`/api/admin/ai-providers/${editingProviderId}`);
       }
+
+      // Create real provider
+      await api.post('/api/admin/ai-providers', {
+        ...formData,
+        provider_name: formData.provider_name.replace(/^__temp_test_\d+$/, formData.provider_name)
+      });
       
       toast({
         title: '✅ Başarılı',
@@ -364,6 +399,36 @@ export default function AIProviders() {
         variant: 'destructive',
         title: 'Test Hatası',
         description: error.response?.data?.detail || 'Test başarısız'
+      });
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  const handleRefreshModels = async (providerId) => {
+    setTestingId(providerId);
+    try {
+      const response = await api.post(`/api/admin/ai-providers/${providerId}/fetch-models`);
+      
+      if (response.data.success) {
+        toast({
+          title: response.data.source === 'live' ? '🎉 Live Models Yüklendi' : '📚 Catalog Kullanıldı',
+          description: `${response.data.models.length} model bulundu`
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Model Fetch Başarısız',
+          description: response.data.message
+        });
+      }
+      
+      fetchProviders();
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Hata',
+        description: error.response?.data?.detail || 'Model listesi yüklenemedi'
       });
     } finally {
       setTestingId(null);
@@ -552,7 +617,7 @@ export default function AIProviders() {
                                   <span className="font-medium">Model:</span> {provider.model_name}
                                   {provider.discovered_models && provider.discovered_models.length > 0 && (
                                     <Badge variant="secondary" className="ml-2 text-xs">
-                                      {provider.discovered_models.length} model keşfedildi
+                                      📡 Live: {provider.discovered_models.length} model
                                     </Badge>
                                   )}
                                 </p>
@@ -573,6 +638,23 @@ export default function AIProviders() {
                                   <span className="font-medium">API Key:</span>{' '}
                                   {provider.has_api_key ? '✅ Yapılandırılmış' : '❌ Eksik'}
                                 </p>
+                                {provider.discovered_models && provider.discovered_models.length > 0 && (
+                                  <p>
+                                    <span className="font-medium">Keşfedilen Modeller:</span>{' '}
+                                    {provider.discovered_models.length} model
+                                    {provider.models_fetched_at && (
+                                      <span className="text-xs ml-1">
+                                        ({new Date(provider.models_fetched_at).toLocaleDateString('tr-TR')})
+                                      </span>
+                                    )}
+                                  </p>
+                                )}
+                                {provider.last_tested_at && (
+                                  <p className="text-xs">
+                                    <span className="font-medium">Son Test:</span>{' '}
+                                    {new Date(provider.last_tested_at).toLocaleString('tr-TR')}
+                                  </p>
+                                )}
                                 {provider.total_requests > 0 && (
                                   <p>
                                     <span className="font-medium">Kullanım:</span>{' '}
@@ -588,6 +670,7 @@ export default function AIProviders() {
                                 variant="outline"
                                 onClick={() => handleTest(provider.id)}
                                 disabled={testingId === provider.id}
+                                title="Bağlantıyı test et"
                               >
                                 {testingId === provider.id ? (
                                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -596,11 +679,24 @@ export default function AIProviders() {
                                 )}
                               </Button>
                               
+                              {providerCatalog[provider.provider_family]?.supports_model_fetch && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleRefreshModels(provider.id)}
+                                  disabled={testingId === provider.id}
+                                  title="Modelleri yeniden yükle"
+                                >
+                                  <RefreshCw className={`w-4 h-4 ${testingId === provider.id ? 'animate-spin' : ''}`} />
+                                </Button>
+                              )}
+                              
                               {!provider.is_default && provider.is_active && (
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleSetDefault(provider.id)}
+                                  title="Default yap"
                                 >
                                   <Star className="w-4 h-4" />
                                 </Button>

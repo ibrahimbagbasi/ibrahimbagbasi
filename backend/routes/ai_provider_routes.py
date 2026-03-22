@@ -446,6 +446,24 @@ async def create_task_mapping(
         await db.ai_provider_mappings.insert_one(new_mapping.dict())
         return new_mapping.dict()
 
+@router.delete("/mappings/{mapping_id}")
+async def delete_task_mapping(
+    mapping_id: str,
+    current_user: dict = Depends(get_current_active_user)
+):
+    """Delete task mapping"""
+    db = get_db()
+    
+    result = await db.ai_provider_mappings.delete_one({"id": mapping_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Mapping bulunamadı")
+    
+    return {
+        "success": True,
+        "message": "Task mapping silindi"
+    }
+
 # ============== TEST HELPERS ==============
 
 async def _test_ai_provider_connection(

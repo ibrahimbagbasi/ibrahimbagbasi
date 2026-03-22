@@ -44,6 +44,7 @@ const Layout = () => {
   const adminItems = [
     { path: '/admin/integrations', icon: Plug, label: 'Platform Entegrasyonları' },
     { path: '/admin/ai-providers', icon: Brain, label: 'AI Provider' },
+    { path: '/admin/task-assignments', icon: Zap, label: 'Görev Atamaları' },
     { path: '/admin/system', icon: Server, label: 'Sistem Ayarları' },
   ];
 

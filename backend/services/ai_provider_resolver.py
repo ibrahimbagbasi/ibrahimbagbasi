@@ -268,5 +268,31 @@ class AIProviderResolver:
                 }
             )
 
+
+    async def get_llm_client_for_task(
+        self,
+        task_type: AITaskType,
+        workspace_id: Optional[str] = None,
+        brand_id: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Get configured LLM client for a specific task"""
+        provider_config = await self.resolve_provider_for_task(
+            task_type, workspace_id, brand_id
+        )
+        
+        if not provider_config:
+            return None
+        
+        # Return provider config with decrypted credentials
+        # Actual client creation should be done by the calling service
+        return {
+            "provider_id": provider_config["id"],
+            "provider_family": provider_config["provider_family"],
+            "model_name": provider_config["model_name"],
+            "api_key": provider_config["credentials"].get("api_key"),
+            "api_base_url": provider_config.get("api_base_url"),
+            "provider_settings": provider_config.get("provider_settings", {})
+        }
+
 # Global instance
 ai_provider_resolver = AIProviderResolver()

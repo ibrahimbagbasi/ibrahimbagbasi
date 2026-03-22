@@ -11,8 +11,9 @@ from database import (
 )
 from models import (
     GeneratedPost, ContentVariant, StoryCluster, ConnectedAccount,
-    Brand, Platform, ItemStatus, generate_uuid
+    Brand, Platform, ItemStatus, generate_uuid, AITaskType
 )
+from services.ai_provider_resolver import ai_provider_resolver
 
 load_dotenv()
 
@@ -74,8 +75,23 @@ Gerçeklere sadık kal, abartma.
 """
     
     @staticmethod
+    async def get_llm_for_task(
+        task_type: AITaskType,
+        workspace_id: Optional[str] = None,
+        brand_id: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Get LLM client config for specific task using provider resolver"""
+        try:
+            return await ai_provider_resolver.get_llm_client_for_task(
+                task_type, workspace_id, brand_id
+            )
+        except Exception as e:
+            print(f"❌ Provider resolution failed for {task_type}: {e}")
+            return None
+    
+    @staticmethod
     async def get_llm_chat(session_id: str, system_message: str) -> Optional[Any]:
-        """LLM chat instance oluştur"""
+        """LLM chat instance oluştur (LEGACY - use get_llm_for_task instead)"""
         if not LLM_AVAILABLE:
             return None
         
@@ -146,22 +162,23 @@ JSON formatında yanıtla: {{"neutral": "...", "bold": "...", "alert": "...", "c
         cluster: StoryCluster,
         account: ConnectedAccount,
         brand: Brand,
-        post_type: str = "single"
+        post_type: str = "single",
+        workspace_id: Optional[str] = None
     ) -> GeneratedPost:
-        """X (Twitter) postu üret"""
+        """X (Twitter) postu üret - uses provider resolver"""
         
         # Get editorial summaries first
         summaries = await ContentGenerationService.generate_editorial_summaries(cluster)
         
         if post_type == "thread":
             return await ContentGenerationService._generate_x_thread(
-                cluster, account, brand, summaries
+                cluster, account, brand, summaries, workspace_id
             )
         
-        # Single post generation
-        chat = await ContentGenerationService.get_llm_chat(
-            f"x-post-{cluster.id}-{account.id}",
-            ContentGenerationService.X_POST_SYSTEM_PROMPT
+        # Single post generation - use resolver
+        task_type = AITaskType.X_POST_GENERATION
+        llm_config = await ai_provider_resolver.get_llm_client_for_task(
+            task_type, workspace_id, brand.id if brand else None
         )
         
         main_text = ""
@@ -169,8 +186,18 @@ JSON formatında yanıtla: {{"neutral": "...", "bold": "...", "alert": "...", "c
         hashtags = []
         variants = []
         
-        if chat:
-            prompt = f"""Haber: {cluster.title}
+        if llm_config:
+            try:
+                # Use OpenAI-compatible client (works with OpenAI, Ollama, vLLM)
+                if llm_config["provider_family"] in ["openai", "ollama", "vllm", "custom"]:
+                    from openai import AsyncOpenAI
+                    
+                    client = AsyncOpenAI(
+                        api_key=llm_config.get("api_key", "not-needed"),
+                        base_url=llm_config.get("api_base_url")
+                    )
+                    
+                    prompt = f"""Haber: {cluster.title}
 
 Özet: {summaries.get('bold', cluster.summary)}
 
@@ -188,25 +215,47 @@ JSON formatında yanıtla:
     "hashtags": ["hashtag1", "hashtag2"],
     "cta": "Call to action (opsiyonel)"
 }}"""
-            
-            try:
-                response = await chat.send_message(UserMessage(text=prompt))
-                import json
-                if '{' in response and '}' in response:
-                    json_str = response[response.find('{'):response.rfind('}')+1]
-                    data = json.loads(json_str)
-                    main_text = data.get("main_text", cluster.title)
-                    hook_line = data.get("hook_line", main_text[:50])
-                    hashtags = data.get("hashtags", [])
                     
-                    # Generate variants
-                    variants.append(ContentVariant(
-                        variant_id=generate_uuid(),
-                        variant_type="hook",
-                        content=hook_line
-                    ))
+                    response = await client.chat.completions.create(
+                        model=llm_config["model"],
+                        messages=[
+                            {"role": "system", "content": ContentGenerationService.X_POST_SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt}
+                        ],
+                        temperature=0.7,
+                        max_tokens=500
+                    )
+                    
+                    response_text = response.choices[0].message.content
+                    
+                    import json
+                    if '{' in response_text and '}' in response_text:
+                        json_str = response_text[response_text.find('{'):response_text.rfind('}')+1]
+                        data = json.loads(json_str)
+                        main_text = data.get("main_text", cluster.title)
+                        hook_line = data.get("hook_line", main_text[:50])
+                        hashtags = data.get("hashtags", [])
+                        
+                        # Generate variants
+                        variants.append(ContentVariant(
+                            variant_id=generate_uuid(),
+                            text=main_text,
+                            hook=hook_line,
+                            hashtags=hashtags,
+                            tone=brand.voice.tone,
+                            is_approved=False
+                        ))
+                        
+                # Log successful usage
+                await ai_provider_resolver.log_usage(
+                    llm_config["provider_id"], task_type, "success"
+                )
+                    
             except Exception as e:
-                print(f"X post generation error: {e}")
+                print(f"❌ LLM generation failed: {e}")
+                await ai_provider_resolver.log_usage(
+                    llm_config["provider_id"], task_type, "failed"
+                )
         
         if not main_text:
             # Fallback
@@ -229,7 +278,8 @@ JSON formatında yanıtla:
             variants=variants,
             status=ItemStatus.GENERATED,
             generation_metadata={
-                "model": "gpt-5.2" if chat else "fallback",
+                "model": llm_config["model"] if llm_config else "fallback",
+                "provider_id": llm_config["provider_id"] if llm_config else None,
                 "summaries": summaries
             }
         )
@@ -242,20 +292,30 @@ JSON formatında yanıtla:
         cluster: StoryCluster,
         account: ConnectedAccount,
         brand: Brand,
-        summaries: Dict[str, str]
+        summaries: Dict[str, str],
+        workspace_id: Optional[str] = None
     ) -> GeneratedPost:
-        """X thread üret"""
-        chat = await ContentGenerationService.get_llm_chat(
-            f"x-thread-{cluster.id}-{account.id}",
-            ContentGenerationService.X_THREAD_SYSTEM_PROMPT
+        """X thread üret - uses provider resolver"""
+        
+        # Use resolver for thread generation
+        llm_config = await ai_provider_resolver.get_llm_client_for_task(
+            AITaskType.X_THREAD_GENERATION, workspace_id, brand.id if brand else None
         )
         
         thread_posts = []
         hook_line = ""
         hashtags = []
         
-        if chat:
-            prompt = f"""Haber: {cluster.title}
+        if llm_config:
+            try:
+                from openai import AsyncOpenAI
+                
+                client = AsyncOpenAI(
+                    api_key=llm_config.get("api_key", "not-needed"),
+                    base_url=llm_config.get("api_base_url")
+                )
+                
+                prompt = f"""Haber: {cluster.title}
 
 Detaylı Özet: {summaries.get('neutral', cluster.summary)}
 Bağlam: {summaries.get('context', '')}
@@ -268,22 +328,44 @@ Her tweet maksimum 270 karakter olmalı.
 
 JSON formatında yanıtla:
 {{
-    "tweets": ["Tweet 1", "Tweet 2", "Tweet 3", ...],
-    "hook_line": "İlk tweet'in açılışı",
+    "thread": [
+        {{"tweet_number": 1, "text": "İlk tweet", "hook": true}},
+        {{"tweet_number": 2, "text": "İkinci tweet"}},
+        ...
+    ],
     "hashtags": ["hashtag1", "hashtag2"]
 }}"""
-            
-            try:
-                response = await chat.send_message(UserMessage(text=prompt))
+                
+                response = await client.chat.completions.create(
+                    model=llm_config["model"],
+                    messages=[
+                        {"role": "system", "content": ContentGenerationService.X_THREAD_SYSTEM_PROMPT},
+                        {"role": "user", "content": prompt}
+                    ],
+                    temperature=0.7,
+                    max_tokens=1500
+                )
+                
+                response_text = response.choices[0].message.content
+                
                 import json
-                if '{' in response and '}' in response:
-                    json_str = response[response.find('{'):response.rfind('}')+1]
+                if '{' in response_text and '}' in response_text:
+                    json_str = response_text[response_text.find('{'):response_text.rfind('}')+1]
                     data = json.loads(json_str)
-                    thread_posts = data.get("tweets", [])
-                    hook_line = data.get("hook_line", "")
+                    thread_posts = data.get("thread", [])
                     hashtags = data.get("hashtags", [])
+                    if thread_posts:
+                        hook_line = thread_posts[0].get("text", "")[:100]
+                
+                await ai_provider_resolver.log_usage(
+                    llm_config["provider_id"], AITaskType.X_THREAD_GENERATION, "success"
+                )
+                
             except Exception as e:
-                print(f"X thread generation error: {e}")
+                print(f"❌ Thread generation failed: {e}")
+                await ai_provider_resolver.log_usage(
+                    llm_config["provider_id"], AITaskType.X_THREAD_GENERATION, "failed"
+                )
         
         if not thread_posts:
             # Fallback thread
@@ -310,7 +392,8 @@ JSON formatında yanıtla:
             thread_posts=thread_posts,
             status=ItemStatus.GENERATED,
             generation_metadata={
-                "model": "gpt-5.2" if chat else "fallback",
+                "model": llm_config["model"] if llm_config else "fallback",
+                "provider_id": llm_config["provider_id"] if llm_config else None,
                 "thread_count": len(thread_posts),
                 "summaries": summaries
             }
