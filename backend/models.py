@@ -19,6 +19,40 @@ class Platform(str, Enum):
     X = "x"
     INSTAGRAM = "instagram"
     TIKTOK = "tiktok"
+    FACEBOOK = "facebook"
+
+class OAuthVersion(str, Enum):
+    OAUTH_1_0A = "1.0a"
+    OAUTH_2_0 = "2.0"
+    CUSTOM = "custom"
+
+class IntegrationScope(str, Enum):
+    SYSTEM = "system"
+    WORKSPACE = "workspace"
+    BRAND = "brand"
+    ACCOUNT = "account"
+
+class AIProviderType(str, Enum):
+    RESEARCH = "research"
+    WRITING = "writing"
+    IMAGE = "image"
+    AUDIO = "audio"
+
+class AIProviderFamily(str, Enum):
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    GOOGLE = "google"
+    DEEPSEEK = "deepseek"
+    OPENROUTER = "openrouter"
+    HUGGINGFACE = "huggingface"
+    STABILITY = "stability"
+    REPLICATE = "replicate"
+    FAL = "fal"
+    ELEVENLABS = "elevenlabs"
+    OLLAMA = "ollama"
+    VLLM = "vllm"
+    COMFYUI = "comfyui"
+    CUSTOM = "custom"
 
 class SourceType(str, Enum):
     RSS = "rss"
@@ -549,3 +583,229 @@ class TokenData(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+# ============== SYSTEM SETTINGS MODELS ==============
+
+class SystemSettings(BaseModel):
+    """Per-installation global configuration for self-hosted deployment"""
+    id: str = Field(default_factory=generate_uuid)
+    installation_id: str = Field(default_factory=generate_uuid)
+    app_name: str = "SignalForge AI News Engine"
+    app_domain: str = "http://localhost:3000"
+    admin_email: Optional[str] = None
+    default_timezone: str = "Europe/Istanbul"
+    default_language: str = "tr"
+    mock_mode_default: bool = False
+    allowed_platforms: List[Platform] = Field(default_factory=lambda: [Platform.X, Platform.INSTAGRAM, Platform.TIKTOK, Platform.FACEBOOK])
+    allowed_ai_providers: List[str] = Field(default_factory=list)
+    deployment_type: str = "self_hosted"  # self_hosted, cloud, saas
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class SystemSettingsUpdate(BaseModel):
+    app_name: Optional[str] = None
+    app_domain: Optional[str] = None
+    admin_email: Optional[str] = None
+    default_timezone: Optional[str] = None
+    default_language: Optional[str] = None
+    mock_mode_default: Optional[bool] = None
+    allowed_platforms: Optional[List[Platform]] = None
+    branding: Optional[Dict[str, Any]] = None
+
+# ============== PLATFORM INTEGRATION MODELS ==============
+
+class PlatformIntegrationBase(BaseModel):
+    """Platform integration configuration with encrypted credentials"""
+    platform_type: Platform
+    display_name: str
+    oauth_version: OAuthVersion = OAuthVersion.OAUTH_2_0
+    # Credentials - will be encrypted before storage
+    api_key: Optional[str] = None
+    api_secret: Optional[str] = None
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+    access_token: Optional[str] = None
+    access_token_secret: Optional[str] = None
+    refresh_token: Optional[str] = None
+    bearer_token: Optional[str] = None
+    # OAuth config
+    redirect_uri: Optional[str] = None
+    callback_url: Optional[str] = None
+    scopes: List[str] = Field(default_factory=list)
+    # Scope management
+    scope: IntegrationScope = IntegrationScope.SYSTEM
+    scope_id: Optional[str] = None  # workspace_id, brand_id, or account_id
+    # Status
+    is_active: bool = False
+    is_configured: bool = False
+    test_status: Optional[str] = None  # success, failed, not_tested
+    test_message: Optional[str] = None
+    last_tested_at: Optional[datetime] = None
+    # Additional settings
+    custom_settings: Dict[str, Any] = Field(default_factory=dict)
+
+class PlatformIntegrationCreate(PlatformIntegrationBase):
+    pass
+
+class PlatformIntegration(PlatformIntegrationBase):
+    id: str = Field(default_factory=generate_uuid)
+    # Encrypted fields (stored separately)
+    encrypted_credentials: Dict[str, str] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_by: Optional[str] = None
+
+class PlatformIntegrationResponse(BaseModel):
+    """Response model that masks secrets"""
+    id: str
+    platform_type: Platform
+    display_name: str
+    oauth_version: OAuthVersion
+    scope: IntegrationScope
+    scope_id: Optional[str]
+    is_active: bool
+    is_configured: bool
+    test_status: Optional[str]
+    test_message: Optional[str]
+    last_tested_at: Optional[datetime]
+    redirect_uri: Optional[str]
+    callback_url: Optional[str]
+    scopes: List[str]
+    # Masked credentials (for display)
+    has_api_key: bool = False
+    has_api_secret: bool = False
+    has_client_id: bool = False
+    has_client_secret: bool = False
+    has_access_token: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+# ============== AI PROVIDER MODELS ==============
+
+class AIProviderBase(BaseModel):
+    """AI Provider configuration for flexible model selection"""
+    provider_type: AIProviderType
+    provider_family: AIProviderFamily
+    provider_name: str  # e.g., "OpenAI GPT-4", "Gemini Pro", "Local Ollama"
+    model_name: str  # e.g., "gpt-4", "gemini-2.0-flash-exp", "llama3.2"
+    # API Configuration
+    api_base_url: Optional[str] = None  # For OpenAI-compatible endpoints
+    api_key: Optional[str] = None
+    api_secret: Optional[str] = None
+    # Provider-specific settings
+    provider_settings: Dict[str, Any] = Field(default_factory=dict)
+    # Performance & reliability
+    timeout_seconds: int = 30
+    max_retries: int = 3
+    retry_delay_seconds: int = 2
+    rate_limit_per_minute: Optional[int] = None
+    # Scope
+    scope: IntegrationScope = IntegrationScope.SYSTEM
+    scope_id: Optional[str] = None
+    # Status
+    is_active: bool = False
+    is_default: bool = False
+    fallback_provider_id: Optional[str] = None
+    # Health
+    health_status: str = "unknown"  # healthy, degraded, down, unknown
+    test_status: Optional[str] = None
+    last_tested_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
+    total_requests: int = 0
+    failed_requests: int = 0
+
+class AIProviderCreate(AIProviderBase):
+    pass
+
+class AIProvider(AIProviderBase):
+    id: str = Field(default_factory=generate_uuid)
+    encrypted_credentials: Dict[str, str] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_by: Optional[str] = None
+
+class AIProviderResponse(BaseModel):
+    """Response model that masks secrets"""
+    id: str
+    provider_type: AIProviderType
+    provider_family: AIProviderFamily
+    provider_name: str
+    model_name: str
+    api_base_url: Optional[str]
+    scope: IntegrationScope
+    scope_id: Optional[str]
+    is_active: bool
+    is_default: bool
+    fallback_provider_id: Optional[str]
+    health_status: str
+    test_status: Optional[str]
+    last_tested_at: Optional[datetime]
+    last_used_at: Optional[datetime]
+    total_requests: int
+    failed_requests: int
+    # Masked
+    has_api_key: bool = False
+    has_api_secret: bool = False
+    provider_settings: Dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+
+# ============== TASK-BASED AI MODEL MAPPING ==============
+
+class AITaskType(str, Enum):
+    """Specific AI tasks for granular provider selection"""
+    # Research tasks
+    NEWS_RESEARCH = "news_research"
+    SUMMARIZATION = "summarization"
+    REWRITING = "rewriting"
+    VERIFICATION = "verification"
+    SIGNAL_ANALYSIS = "signal_analysis"
+    # Writing tasks
+    X_POST_GENERATION = "x_post_generation"
+    X_THREAD_GENERATION = "x_thread_generation"
+    INSTAGRAM_CAPTION = "instagram_caption"
+    TIKTOK_SCRIPT = "tiktok_script"
+    FACEBOOK_POST = "facebook_post"
+    FACEBOOK_CAPTION = "facebook_caption"
+    TITLE_GENERATION = "title_generation"
+    HASHTAG_GENERATION = "hashtag_generation"
+    # Image tasks
+    NEWS_IMAGE = "news_image"
+    THUMBNAIL = "thumbnail"
+    SOCIAL_MEDIA_IMAGE = "social_media_image"
+    # Audio tasks
+    VOICEOVER = "voiceover"
+    TTS = "tts"
+
+class AIProviderMapping(BaseModel):
+    """Maps specific tasks to AI providers with fallback chain"""
+    id: str = Field(default_factory=generate_uuid)
+    task_type: AITaskType
+    primary_provider_id: str
+    fallback_provider_ids: List[str] = Field(default_factory=list)
+    # Scope
+    scope: IntegrationScope = IntegrationScope.SYSTEM
+    scope_id: Optional[str] = None
+    # Status
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+# ============== PROVIDER USAGE LOG ==============
+
+class ProviderUsageLog(BaseModel):
+    """Log for tracking AI provider usage and fallback events"""
+    id: str = Field(default_factory=generate_uuid)
+    provider_id: str
+    task_type: AITaskType
+    request_type: str  # primary, fallback
+    status: str  # success, failed, timeout
+    error_message: Optional[str] = None
+    response_time_ms: Optional[float] = None
+    tokens_used: Optional[int] = None
+    cost_estimate: Optional[float] = None
+    fallback_triggered: bool = False
+    fallback_reason: Optional[str] = None
+    workspace_id: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)

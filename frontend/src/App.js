@@ -12,6 +12,9 @@ import Content from './pages/Content';
 import Schedule from './pages/Schedule';
 import Brands from './pages/Brands';
 import Analytics from './pages/Analytics';
+import Integrations from './pages/Admin/Integrations';
+import AIProviders from './pages/Admin/AIProviders';
+import SystemSettings from './pages/Admin/SystemSettings';
 import Layout from './components/Layout';
 
 // Protected Route wrapper
@@ -65,6 +68,9 @@ const AppRoutes = () => {
         <Route path="schedule" element={<Schedule />} />
         <Route path="brands" element={<Brands />} />
         <Route path="analytics" element={<Analytics />} />
+        <Route path="admin/integrations" element={<Integrations />} />
+        <Route path="admin/ai-providers" element={<AIProviders />} />
+        <Route path="admin/system" element={<SystemSettings />} />
       </Route>
       
       <Route path="*" element={<Navigate to="/" replace />} />

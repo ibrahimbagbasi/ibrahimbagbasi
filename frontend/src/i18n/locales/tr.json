@@ -203,5 +203,60 @@
     "local": "Yerel",
     "lifestyle": "Yaşam",
     "other": "Diğer"
+  },
+  "admin": {
+    "title": "Yönetim Paneli",
+    "integrations": {
+      "title": "Platform Entegrasyonları",
+      "description": "Sosyal medya platformlarınızı bağlayın ve yönetin",
+      "configure": "Yapılandır",
+      "configured": "Yapılandırılmış",
+      "notConfigured": "Yapılandırılmamış",
+      "testConnection": "Bağlantıyı Test Et",
+      "testSuccess": "Test Başarılı",
+      "testFailed": "Test Başarısız",
+      "active": "Aktif",
+      "inactive": "Pasif",
+      "oauthVersion": "OAuth Versiyonu",
+      "clientId": "Client ID",
+      "clientSecret": "Client Secret",
+      "apiKey": "API Key",
+      "apiSecret": "API Secret",
+      "bearerToken": "Bearer Token",
+      "accessToken": "Access Token",
+      "redirectUri": "Redirect URI",
+      "scopes": "OAuth Scopes",
+      "saveIntegration": "Entegrasyonu Kaydet"
+    },
+    "aiProviders": {
+      "title": "AI Provider Yönetimi",
+      "description": "Yapay zeka modellerinizi yapılandırın",
+      "addProvider": "Yeni Provider Ekle",
+      "research": "Araştırma",
+      "writing": "Yazma",
+      "image": "Görsel",
+      "audio": "Ses",
+      "hostedApi": "Hosted API",
+      "selfHosted": "Self-Hosted",
+      "providerName": "Provider Adı",
+      "modelName": "Model Adı",
+      "apiBaseUrl": "API Base URL",
+      "timeout": "Timeout (saniye)",
+      "maxRetries": "Max Retry",
+      "setDefault": "Default Yap",
+      "fallback": "Fallback Provider"
+    },
+    "system": {
+      "title": "Sistem Ayarları",
+      "description": "Self-hosted kurulum yapılandırması",
+      "appName": "Uygulama Adı",
+      "appDomain": "Uygulama Domain",
+      "adminEmail": "Admin E-posta",
+      "defaultTimezone": "Varsayılan Zaman Dilimi",
+      "defaultLanguage": "Varsayılan Dil",
+      "deploymentType": "Deployment Tipi",
+      "mockMode": "Mock Mode",
+      "installationId": "Kurulum ID"
+    }
   }
 }

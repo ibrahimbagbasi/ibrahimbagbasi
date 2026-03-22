@@ -16,7 +16,10 @@ import {
   Menu,
   X,
   ChevronDown,
-  Zap
+  Zap,
+  Plug,
+  Brain,
+  Server
 } from 'lucide-react';
 
 const Layout = () => {
@@ -36,6 +39,12 @@ const Layout = () => {
     { path: '/schedule', icon: Calendar, label: t('nav.schedule') },
     { path: '/brands', icon: Building2, label: t('nav.brands') },
     { path: '/analytics', icon: BarChart3, label: t('nav.analytics') },
+  ];
+
+  const adminItems = [
+    { path: '/admin/integrations', icon: Plug, label: 'Platform Entegrasyonları' },
+    { path: '/admin/ai-providers', icon: Brain, label: 'AI Provider' },
+    { path: '/admin/system', icon: Server, label: 'Sistem Ayarları' },
   ];
 
   const handleLogout = () => {
@@ -114,6 +123,27 @@ const Layout = () => {
                 <span>{item.label}</span>
               </NavLink>
             ))}
+
+            {/* Admin Section */}
+            <div className="pt-4 mt-4 border-t">
+              <p className="px-3 text-xs font-semibold text-muted-foreground mb-2">YÖNETİM</p>
+              {adminItems.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                    }`
+                  }
+                >
+                  <item.icon className="h-5 w-5" />
+                  <span className="text-sm">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
           </nav>
 
           {/* User section */}

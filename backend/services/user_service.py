@@ -18,15 +18,24 @@ class UserService:
         if existing:
             raise ValueError("Bu e-posta adresi zaten kayıtlı")
         
+        # Check if this is the first user (auto-superadmin)
+        user_count = await users_collection.count_documents({})
+        is_first_user = user_count == 0
+        
         user = User(
             id=generate_uuid(),
             email=user_data.email,
             name=user_data.name,
             language=user_data.language,
             timezone=user_data.timezone,
-            hashed_password=get_password_hash(user_data.password)
+            hashed_password=get_password_hash(user_data.password),
+            is_superadmin=is_first_user  # First user is automatically superadmin
         )
         await users_collection.insert_one(user.model_dump())
+        
+        if is_first_user:
+            print(f"✅ First user created as superadmin: {user.email}")
+        
         return user
     
     @staticmethod

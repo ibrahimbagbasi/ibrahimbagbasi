@@ -11,6 +11,10 @@ DB_NAME = os.environ.get("DB_NAME", "signalforge")
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
 
+def get_db():
+    """Get database instance"""
+    return db
+
 # Collections
 users_collection = db["users"]
 workspaces_collection = db["workspaces"]
@@ -35,6 +39,11 @@ brand_presets_collection = db["brand_presets"]
 model_prompts_collection = db["model_prompts"]
 review_actions_collection = db["review_actions"]
 system_settings_collection = db["system_settings"]
+# New collections for self-hosted architecture
+platform_integrations_collection = db["platform_integrations"]
+ai_providers_collection = db["ai_providers"]
+ai_provider_mappings_collection = db["ai_provider_mappings"]
+provider_usage_logs_collection = db["provider_usage_logs"]
 
 async def init_indexes():
     """Create database indexes for optimal performance"""
@@ -108,7 +117,22 @@ async def init_indexes():
     await analytics_snapshots_collection.create_index("id", unique=True)
     await analytics_snapshots_collection.create_index([("post_id", 1), ("captured_at", -1)])
     
-    print("Database indexes created successfully")
+    # New indexes for self-hosted architecture
+    await platform_integrations_collection.create_index("id", unique=True)
+    await platform_integrations_collection.create_index([("platform_type", 1), ("scope", 1), ("scope_id", 1)])
+    await platform_integrations_collection.create_index("is_active")
+    
+    await ai_providers_collection.create_index("id", unique=True)
+    await ai_providers_collection.create_index([("provider_type", 1), ("is_active", 1)])
+    await ai_providers_collection.create_index([("scope", 1), ("scope_id", 1)])
+    
+    await ai_provider_mappings_collection.create_index("id", unique=True)
+    await ai_provider_mappings_collection.create_index([("task_type", 1), ("scope", 1)])
+    
+    await provider_usage_logs_collection.create_index([("provider_id", 1), ("created_at", -1)])
+    await provider_usage_logs_collection.create_index("task_type")
+    
+    print("✅ Database indexes created successfully")
 
 async def get_database_stats():
     """Get database statistics"""
@@ -122,6 +146,8 @@ async def get_database_stats():
         "story_clusters": await story_clusters_collection.count_documents({}),
         "generated_posts": await generated_posts_collection.count_documents({}),
         "schedules": await schedules_collection.count_documents({}),
-        "publish_logs": await publish_logs_collection.count_documents({})
+        "publish_logs": await publish_logs_collection.count_documents({}),
+        "platform_integrations": await platform_integrations_collection.count_documents({}),
+        "ai_providers": await ai_providers_collection.count_documents({})
     }
     return stats

@@ -1,6 +1,6 @@
 """SignalForge - Scheduling & Publishing Service"""
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from dotenv import load_dotenv
 
@@ -13,6 +13,7 @@ from models import (
     ConnectedAccount, Platform, ItemStatus, AutomationMode,
     generate_uuid
 )
+from services.platform_publisher import platform_publisher
 
 load_dotenv()
 
@@ -229,8 +230,7 @@ class PublishingService:
         post: GeneratedPost,
         account: ConnectedAccount
     ) -> PublishLog:
-        """X (Twitter) platformuna yayınla"""
-        # Mock implementation - in production, use X API
+        """X (Twitter) platformuna yayınla - uses new platform_publisher"""
         
         # Check if account is connected
         if not account.is_connected:
@@ -240,25 +240,34 @@ class PublishingService:
             )
         
         try:
-            # In production:
-            # 1. Get access token from encrypted storage
-            # 2. Call X API to create tweet
-            # 3. Handle thread posts if applicable
-            # 4. Return platform post ID
+            # Use new platform publisher abstraction
+            content = {
+                "main_text": post.main_text,
+                "media_urls": [],  # Add media URLs if available
+                "thread_posts": post.thread_posts if post.post_type == "thread" else []
+            }
             
-            # Mock success response
-            mock_post_id = f"mock_x_{generate_uuid()[:8]}"
-            mock_post_url = f"https://x.com/{account.account_username}/status/{mock_post_id}"
-            
-            return await PublishingService._create_publish_log(
-                post, account, "success",
-                platform_post_id=mock_post_id,
-                platform_post_url=mock_post_url,
-                response_data={
-                    "mock": True,
-                    "message": "Gerçek API entegrasyonu yapılandırılmamış"
-                }
+            result = await platform_publisher.publish(
+                platform=Platform.X,
+                content=content,
+                account_id=account.id,
+                brand_id=account.brand_id,
+                workspace_id=account.workspace_id,
+                mock_mode=False  # Will auto-fallback to mock if no credentials
             )
+            
+            if result.get("success"):
+                return await PublishingService._create_publish_log(
+                    post, account, "success",
+                    platform_post_id=result.get("platform_post_id"),
+                    platform_post_url=result.get("platform_post_url"),
+                    response_data=result
+                )
+            else:
+                return await PublishingService._create_publish_log(
+                    post, account, "failed",
+                    error=result.get("error", "Bilinmeyen hata")
+                )
             
         except Exception as e:
             return await PublishingService._create_publish_log(

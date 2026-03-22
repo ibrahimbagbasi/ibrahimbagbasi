@@ -16,6 +16,10 @@ from routes import (
     auth_router, workspace_router, source_router, story_router,
     content_router, schedule_router, brand_router, analytics_router
 )
+from routes.system_routes import router as system_router
+from routes.integration_routes import router as integration_router
+from routes.ai_provider_routes import router as ai_provider_router
+from routes.oauth_routes import router as oauth_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -78,6 +82,11 @@ app.include_router(content_router)
 app.include_router(schedule_router)
 app.include_router(brand_router)
 app.include_router(analytics_router)
+# Admin & Integration routers
+app.include_router(system_router)
+app.include_router(integration_router)
+app.include_router(ai_provider_router)
+app.include_router(oauth_router)
 
 @app.get("/api/health")
 async def health_check():
@@ -110,7 +119,13 @@ async def root():
             "content": "/api/content",
             "schedule": "/api/schedule",
             "brands": "/api/brands",
-            "analytics": "/api/analytics"
+            "analytics": "/api/analytics",
+            "admin": {
+                "system": "/api/admin/system",
+                "integrations": "/api/admin/integrations",
+                "ai_providers": "/api/admin/ai-providers"
+            },
+            "oauth": "/api/oauth"
         }
     }
 
