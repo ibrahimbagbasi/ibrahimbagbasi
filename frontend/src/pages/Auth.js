@@ -1,259 +1,161 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { toast } from 'sonner';
-import api from '../api';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Zap, Loader2 } from 'lucide-react';
 
-export default function Auth() {
-  const navigate = useNavigate();
-  const { login, register, loginWithOTP } = useAuth();
+const Auth = () => {
+  const { t } = useTranslation();
+  const { login, register, error } = useAuth();
+  const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
-
-  // Email/Password form
-  const [emailForm, setEmailForm] = useState({
-    name: '',
+  const [formData, setFormData] = useState({
     email: '',
     password: '',
+    name: '',
+    workspace_name: ''
   });
 
-  // Phone OTP form
-  const [phoneForm, setPhoneForm] = useState({
-    phone: '',
-    code: '',
-  });
-  const [otpSent, setOtpSent] = useState(false);
-
-  const handleEmailLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    try {
-      await login({ email: emailForm.email, password: emailForm.password });
-      toast.success('Login successful!');
-      navigate('/dashboard');
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Login failed');
-    } finally {
-      setLoading(false);
+    
+    if (isLogin) {
+      await login(formData.email, formData.password);
+    } else {
+      await register(formData);
     }
+    
+    setLoading(false);
   };
 
-  const handleEmailRegister = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await register(emailForm);
-      toast.success('Registration successful!');
-      navigate('/dashboard');
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Registration failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSendOTP = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const response = await api.post('/auth/otp/request', { phone: phoneForm.phone });
-      toast.success(response.data.message || 'OTP sent!');
-      setOtpSent(true);
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to send OTP');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyOTP = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await loginWithOTP(phoneForm.phone, phoneForm.code);
-      toast.success('Login successful!');
-      navigate('/dashboard');
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Invalid OTP');
-    } finally {
-      setLoading(false);
-    }
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <div className="w-full max-w-md">
+        {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-heading font-light tracking-tight mb-4">Welcome</h1>
-          <p className="text-lg text-muted-foreground">Sign in to book your appointment</p>
+          <div className="inline-flex items-center gap-2 mb-2">
+            <div className="p-3 rounded-xl bg-primary text-primary-foreground">
+              <Zap className="h-8 w-8" />
+            </div>
+          </div>
+          <h1 className="text-3xl font-bold">SignalForge</h1>
+          <p className="text-muted-foreground mt-1">{t('app.tagline')}</p>
         </div>
 
-        <Tabs defaultValue="login" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-8">
-            <TabsTrigger value="login" data-testid="login-tab">Login</TabsTrigger>
-            <TabsTrigger value="register" data-testid="register-tab">Register</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="login">
-            <Tabs defaultValue="email" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="email" data-testid="email-login-tab">Email</TabsTrigger>
-                <TabsTrigger value="phone" data-testid="phone-login-tab">Phone</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="email">
-                <form onSubmit={handleEmailLogin} className="space-y-4" data-testid="email-login-form">
-                  <div>
-                    <Label htmlFor="login-email">Email</Label>
+        <Card>
+          <CardHeader>
+            <CardTitle>{isLogin ? t('auth.login') : t('auth.register')}</CardTitle>
+            <CardDescription>
+              {isLogin 
+                ? 'Hesabınıza giriş yapın' 
+                : 'Yeni hesap oluşturun ve haber motorunuzu başlatın'
+              }
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {!isLogin && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">{t('auth.name')}</label>
                     <Input
-                      id="login-email"
-                      type="email"
-                      value={emailForm.email}
-                      onChange={(e) => setEmailForm({ ...emailForm, email: e.target.value })}
-                      required
-                      data-testid="login-email-input"
-                      className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="Adınız Soyadınız"
+                      required={!isLogin}
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="login-password">Password</Label>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">{t('auth.workspaceName')}</label>
                     <Input
-                      id="login-password"
-                      type="password"
-                      value={emailForm.password}
-                      onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
-                      required
-                      data-testid="login-password-input"
-                      className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
+                      name="workspace_name"
+                      value={formData.workspace_name}
+                      onChange={handleChange}
+                      placeholder="Şirketim veya Projelerim"
                     />
                   </div>
-                  <Button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 rounded-full text-sm uppercase tracking-widest"
-                    data-testid="email-login-submit"
-                  >
-                    {loading ? 'Signing in...' : 'Sign In'}
-                  </Button>
-                </form>
-              </TabsContent>
-
-              <TabsContent value="phone">
-                {!otpSent ? (
-                  <form onSubmit={handleSendOTP} className="space-y-4" data-testid="phone-otp-form">
-                    <div>
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input
-                        id="phone"
-                        type="tel"
-                        placeholder="+90..."
-                        value={phoneForm.phone}
-                        onChange={(e) => setPhoneForm({ ...phoneForm, phone: e.target.value })}
-                        required
-                        data-testid="phone-input"
-                        className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 rounded-full text-sm uppercase tracking-widest"
-                      data-testid="send-otp-btn"
-                    >
-                      {loading ? 'Sending...' : 'Send OTP'}
-                    </Button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOTP} className="space-y-4" data-testid="verify-otp-form">
-                    <div>
-                      <Label htmlFor="otp-code">Verification Code</Label>
-                      <Input
-                        id="otp-code"
-                        type="text"
-                        placeholder="6-digit code"
-                        value={phoneForm.code}
-                        onChange={(e) => setPhoneForm({ ...phoneForm, code: e.target.value })}
-                        required
-                        data-testid="otp-code-input"
-                        className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 rounded-full text-sm uppercase tracking-widest"
-                      data-testid="verify-otp-btn"
-                    >
-                      {loading ? 'Verifying...' : 'Verify & Sign In'}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setOtpSent(false)}
-                      className="w-full"
-                      data-testid="resend-otp-btn"
-                    >
-                      Resend OTP
-                    </Button>
-                  </form>
-                )}
-              </TabsContent>
-            </Tabs>
-          </TabsContent>
-
-          <TabsContent value="register">
-            <form onSubmit={handleEmailRegister} className="space-y-4" data-testid="register-form">
-              <div>
-                <Label htmlFor="register-name">Full Name</Label>
+                </>
+              )}
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t('auth.email')}</label>
                 <Input
-                  id="register-name"
-                  type="text"
-                  value={emailForm.name}
-                  onChange={(e) => setEmailForm({ ...emailForm, name: e.target.value })}
-                  required
-                  data-testid="register-name-input"
-                  className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
-                />
-              </div>
-              <div>
-                <Label htmlFor="register-email">Email</Label>
-                <Input
-                  id="register-email"
                   type="email"
-                  value={emailForm.email}
-                  onChange={(e) => setEmailForm({ ...emailForm, email: e.target.value })}
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="ornek@email.com"
                   required
-                  data-testid="register-email-input"
-                  className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
                 />
               </div>
-              <div>
-                <Label htmlFor="register-password">Password</Label>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t('auth.password')}</label>
                 <Input
-                  id="register-password"
                   type="password"
-                  value={emailForm.password}
-                  onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="••••••••"
                   required
-                  data-testid="register-password-input"
-                  className="h-12 bg-transparent border-b border-input rounded-none px-0 focus-visible:ring-0 focus-visible:border-primary"
                 />
               </div>
-              <Button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-12 rounded-full text-sm uppercase tracking-widest"
-                data-testid="register-submit-btn"
-              >
-                {loading ? 'Creating account...' : 'Create Account'}
+
+              {error && (
+                <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-lg">
+                  {error}
+                </div>
+              )}
+
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                {isLogin ? t('auth.login') : t('auth.register')}
               </Button>
             </form>
-          </TabsContent>
-        </Tabs>
+
+            <div className="mt-6 text-center text-sm">
+              <span className="text-muted-foreground">
+                {isLogin ? t('auth.noAccount') : t('auth.hasAccount')}
+              </span>{' '}
+              <button
+                type="button"
+                onClick={() => setIsLogin(!isLogin)}
+                className="text-primary hover:underline font-medium"
+              >
+                {isLogin ? t('auth.register') : t('auth.login')}
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Features */}
+        <div className="mt-8 grid grid-cols-3 gap-4 text-center text-sm">
+          <div className="p-3 rounded-lg bg-card border">
+            <div className="text-2xl mb-1">📡</div>
+            <p className="text-muted-foreground">Kaynak Toplama</p>
+          </div>
+          <div className="p-3 rounded-lg bg-card border">
+            <div className="text-2xl mb-1">🤖</div>
+            <p className="text-muted-foreground">AI İçerik Üretimi</p>
+          </div>
+          <div className="p-3 rounded-lg bg-card border">
+            <div className="text-2xl mb-1">📱</div>
+            <p className="text-muted-foreground">Çoklu Platform</p>
+          </div>
+        </div>
       </div>
     </div>
   );
-}
+};
+
+export default Auth;

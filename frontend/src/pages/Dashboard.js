@@ -1,237 +1,265 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { analyticsAPI, healthAPI } from '../services/api';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { toast } from 'sonner';
-import { Calendar, Download, LogOut } from 'lucide-react';
-import api from '../api';
+import { Badge } from '../components/ui/badge';
+import {
+  Rss,
+  FileText,
+  Layers,
+  Send,
+  CheckCircle,
+  Users,
+  TrendingUp,
+  RefreshCw,
+  Zap
+} from 'lucide-react';
 
-export default function Dashboard() {
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [appointments, setAppointments] = useState([]);
+const Dashboard = () => {
+  const { t } = useTranslation();
+  const { user, currentWorkspace } = useAuth();
+  const [stats, setStats] = useState(null);
+  const [dbStats, setDbStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [calendarToken, setCalendarToken] = useState('');
 
   useEffect(() => {
-    if (!user) {
-      navigate('/auth');
-      return;
+    if (currentWorkspace) {
+      fetchData();
     }
-    if (user.role === 'admin') {
-      navigate('/admin');
-      return;
-    }
-    fetchAppointments();
-    fetchCalendarToken();
-  }, [user]);
+  }, [currentWorkspace]);
 
-  const fetchAppointments = async () => {
+  const fetchData = async () => {
+    setLoading(true);
     try {
-      const response = await api.get('/appointments/my');
-      setAppointments(response.data);
+      const [dashboardRes, healthRes] = await Promise.all([
+        analyticsAPI.dashboard(currentWorkspace, 7),
+        healthAPI.stats()
+      ]);
+      setStats(dashboardRes.data);
+      setDbStats(healthRes.data);
     } catch (error) {
-      toast.error('Failed to load appointments');
+      console.error('Dashboard fetch error:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchCalendarToken = async () => {
-    try {
-      const response = await api.get('/calendar/ics/token');
-      setCalendarToken(response.data.token);
-    } catch (error) {
-      console.error('Failed to fetch calendar token');
+  const statCards = [
+    {
+      title: t('dashboard.stats.sources'),
+      value: stats?.sources_active || 0,
+      icon: Rss,
+      color: 'text-blue-500',
+      bgColor: 'bg-blue-500/10'
+    },
+    {
+      title: t('dashboard.stats.items'),
+      value: stats?.items_ingested || 0,
+      icon: FileText,
+      color: 'text-green-500',
+      bgColor: 'bg-green-500/10'
+    },
+    {
+      title: t('dashboard.stats.clusters'),
+      value: stats?.clusters_created || 0,
+      icon: Layers,
+      color: 'text-purple-500',
+      bgColor: 'bg-purple-500/10'
+    },
+    {
+      title: t('dashboard.stats.posts'),
+      value: stats?.posts_generated || 0,
+      icon: Send,
+      color: 'text-orange-500',
+      bgColor: 'bg-orange-500/10'
+    },
+    {
+      title: t('dashboard.stats.published'),
+      value: stats?.posts_published || 0,
+      icon: CheckCircle,
+      color: 'text-emerald-500',
+      bgColor: 'bg-emerald-500/10'
+    },
+    {
+      title: t('dashboard.stats.accounts'),
+      value: stats?.accounts_active || 0,
+      icon: Users,
+      color: 'text-pink-500',
+      bgColor: 'bg-pink-500/10'
     }
-  };
-
-  const handleCancelAppointment = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
-    
-    try {
-      await api.patch(`/appointments/${id}/cancel`, { reason: 'Customer requested cancellation' });
-      toast.success('Appointment cancelled');
-      fetchAppointments();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to cancel');
-    }
-  };
-
-  const handleDownloadICS = async (id) => {
-    try {
-      const response = await api.get(`/appointments/${id}/ics`, {
-        responseType: 'blob'
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `appointment-${id}.ics`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (error) {
-      toast.error('Failed to download calendar file');
-    }
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved': return 'bg-green-100 text-green-800';
-      case 'pending': return 'bg-yellow-100 text-yellow-800';
-      case 'rejected': return 'bg-red-100 text-red-800';
-      case 'cancelled': return 'bg-gray-100 text-gray-800';
-      case 'completed': return 'bg-blue-100 text-blue-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
-
-  const calendarFeedUrl = calendarToken ? 
-    `${process.env.REACT_APP_BACKEND_URL}/api/calendar/ics/feed?token=${calendarToken}` : '';
+  ];
 
   return (
-    <div className="min-h-screen bg-background" data-testid="customer-dashboard">
+    <div className="space-y-6 animate-fadeIn">
       {/* Header */}
-      <nav className="border-b border-border bg-white">
-        <div className="px-6 md:px-12 lg:px-24 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-heading font-light">Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Welcome, {user?.name}</p>
-          </div>
-          <div className="flex gap-4">
-            <Link to="/book">
-              <Button className="bg-accent text-white h-10" data-testid="new-appointment-btn">
-                New Appointment
-              </Button>
-            </Link>
-            <Button onClick={handleLogout} variant="outline" className="h-10" data-testid="logout-btn">
-              <LogOut className="w-4 h-4 mr-2" /> Logout
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">
+            {t('dashboard.welcome')}, {user?.name?.split(' ')[0]}! 👋
+          </h1>
+          <p className="text-muted-foreground">
+            Son 7 günlük {t('dashboard.overview').toLowerCase()}
+          </p>
+        </div>
+        <Button onClick={fetchData} variant="outline" size="sm">
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          {t('common.refresh')}
+        </Button>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        {statCards.map((stat, index) => (
+          <Card key={index}>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${stat.bgColor}`}>
+                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stat.value}</p>
+                  <p className="text-xs text-muted-foreground">{stat.title}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Cluster Status Distribution */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Layers className="h-5 w-5" />
+              Küme Durumları
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {stats?.cluster_statuses && Object.keys(stats.cluster_statuses).length > 0 ? (
+              <div className="space-y-3">
+                {Object.entries(stats.cluster_statuses).map(([status, count]) => (
+                  <div key={status} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={
+                        status === 'verified' ? 'success' :
+                        status === 'new' ? 'info' :
+                        status === 'rejected' ? 'destructive' :
+                        'secondary'
+                      }>
+                        {t(`stories.verificationStatuses.${status}`) || status}
+                      </Badge>
+                    </div>
+                    <span className="font-medium">{count}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">{t('common.noData')}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Category Distribution */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <TrendingUp className="h-5 w-5" />
+              Kategori Dağılımı
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {stats?.category_distribution && Object.keys(stats.category_distribution).length > 0 ? (
+              <div className="space-y-3">
+                {Object.entries(stats.category_distribution).slice(0, 6).map(([category, count]) => (
+                  <div key={category} className="flex items-center justify-between">
+                    <span className="text-sm">
+                      {t(`categories.${category}`) || category}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-primary rounded-full"
+                          style={{ 
+                            width: `${Math.min(100, (count / Math.max(...Object.values(stats.category_distribution))) * 100)}%` 
+                          }}
+                        />
+                      </div>
+                      <span className="font-medium text-sm w-8 text-right">{count}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">{t('common.noData')}</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Quick Actions */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Zap className="h-5 w-5" />
+            {t('dashboard.quickActions')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Button variant="outline" className="h-auto py-4 flex-col gap-2" asChild>
+              <a href="/sources">
+                <Rss className="h-5 w-5" />
+                <span className="text-xs">Kaynak Ekle</span>
+              </a>
+            </Button>
+            <Button variant="outline" className="h-auto py-4 flex-col gap-2" asChild>
+              <a href="/stories">
+                <Layers className="h-5 w-5" />
+                <span className="text-xs">Haberleri İncele</span>
+              </a>
+            </Button>
+            <Button variant="outline" className="h-auto py-4 flex-col gap-2" asChild>
+              <a href="/content">
+                <FileText className="h-5 w-5" />
+                <span className="text-xs">İçerik Üret</span>
+              </a>
+            </Button>
+            <Button variant="outline" className="h-auto py-4 flex-col gap-2" asChild>
+              <a href="/schedule">
+                <Send className="h-5 w-5" />
+                <span className="text-xs">Zamanlama</span>
+              </a>
             </Button>
           </div>
-        </div>
-      </nav>
+        </CardContent>
+      </Card>
 
-      <div className="px-6 md:px-12 lg:px-24 py-12">
-        {/* Calendar Subscription */}
-        {calendarToken && (
-          <div className="bg-white border border-border p-6 rounded-sm mb-8" data-testid="calendar-subscription">
-            <h2 className="text-xl font-heading mb-4">Calendar Subscription</h2>
-            <p className="text-sm text-muted-foreground mb-4">
-              Subscribe to your appointments calendar. Updates automatically.
-            </p>
-            <div className="flex gap-2">
-              <Input
-                value={calendarFeedUrl}
-                readOnly
-                className="flex-1 text-sm"
-                data-testid="calendar-feed-url"
-              />
-              <Button
-                onClick={() => {
-                  navigator.clipboard.writeText(calendarFeedUrl);
-                  toast.success('Calendar URL copied!');
-                }}
-                variant="outline"
-                data-testid="copy-calendar-url-btn"
-              >
-                Copy URL
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              Add this URL to your calendar app (Apple Calendar, Google Calendar, etc.)
-            </p>
-          </div>
-        )}
-
-        {/* Appointments */}
-        <div data-testid="appointments-list">
-          <h2 className="text-3xl font-heading font-normal mb-6">Your Appointments</h2>
-          
-          {loading ? (
-            <div className="text-center py-12">Loading...</div>
-          ) : appointments.length === 0 ? (
-            <div className="text-center py-12 bg-white border border-border rounded-sm">
-              <Calendar className="w-12 h-12 mx-auto mb-4 text-muted-foreground" strokeWidth={1.5} />
-              <p className="text-muted-foreground mb-4">No appointments yet</p>
-              <Link to="/book">
-                <Button data-testid="book-first-appointment-btn">Book Your First Appointment</Button>
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {appointments.map((appt) => (
-                <div
-                  key={appt.id}
-                  className="bg-white border border-border p-6 rounded-sm"
-                  data-testid={`appointment-${appt.id}`}
-                >
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="text-xl font-heading mb-2">{appt.serviceName}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        with {appt.staffName || 'Staff TBD'}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(appt.status)}`}
-                      data-testid={`appointment-status-${appt.id}`}
-                    >
-                      {appt.status}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-                    <div>
-                      <span className="text-muted-foreground">Date:</span>
-                      <p className="font-medium">
-                        {new Date(appt.startDateTime).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Time:</span>
-                      <p className="font-medium">
-                        {new Date(appt.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Duration:</span>
-                      <p className="font-medium">{appt.durationSnapshot} min</p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Price:</span>
-                      <p className="font-medium text-accent">${appt.priceSnapshot}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => handleDownloadICS(appt.id)}
-                      variant="outline"
-                      size="sm"
-                      data-testid={`download-ics-${appt.id}`}
-                    >
-                      <Download className="w-4 h-4 mr-2" /> Download ICS
-                    </Button>
-                    {appt.status === 'pending' || appt.status === 'approved' ? (
-                      <Button
-                        onClick={() => handleCancelAppointment(appt.id)}
-                        variant="outline"
-                        size="sm"
-                        data-testid={`cancel-appointment-${appt.id}`}
-                      >
-                        Cancel
-                      </Button>
-                    ) : null}
-                  </div>
+      {/* Database Stats (Debug) */}
+      {dbStats && (
+        <Card className="border-dashed">
+          <CardHeader>
+            <CardTitle className="text-sm text-muted-foreground">
+              Veritabanı İstatistikleri (Geliştirici)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 md:grid-cols-5 gap-4 text-xs">
+              {Object.entries(dbStats).map(([key, value]) => (
+                <div key={key} className="text-center p-2 bg-muted rounded">
+                  <p className="font-mono font-bold">{value}</p>
+                  <p className="text-muted-foreground">{key}</p>
                 </div>
               ))}
             </div>
-          )}
-        </div>
-      </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
-}
+};
+
+export default Dashboard;

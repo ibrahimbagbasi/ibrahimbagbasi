@@ -1,36 +1,127 @@
-from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+"""SignalForge AI News Engine - Database Connection"""
 import os
-from typing import Optional
+from motor.motor_asyncio import AsyncIOMotorClient
+from dotenv import load_dotenv
 
-client: Optional[AsyncIOMotorClient] = None
-db: Optional[AsyncIOMotorDatabase] = None
+load_dotenv()
 
+MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+DB_NAME = os.environ.get("DB_NAME", "signalforge")
 
-async def connect_db():
-    global client, db
-    mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-    db_name = os.environ.get('DB_NAME', 'salon_booking')
-    client = AsyncIOMotorClient(mongo_url)
-    db = client[db_name]
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[DB_NAME]
+
+# Collections
+users_collection = db["users"]
+workspaces_collection = db["workspaces"]
+workspace_members_collection = db["workspace_members"]
+brands_collection = db["brands"]
+connected_accounts_collection = db["connected_accounts"]
+sources_collection = db["sources"]
+ingested_items_collection = db["ingested_items"]
+story_clusters_collection = db["story_clusters"]
+verification_records_collection = db["verification_records"]
+evidence_packets_collection = db["evidence_packets"]
+generated_posts_collection = db["generated_posts"]
+generated_assets_collection = db["generated_assets"]
+generated_audio_collection = db["generated_audio"]
+subtitle_scripts_collection = db["subtitle_scripts"]
+schedules_collection = db["schedules"]
+publish_logs_collection = db["publish_logs"]
+analytics_snapshots_collection = db["analytics_snapshots"]
+ab_tests_collection = db["ab_tests"]
+safety_flags_collection = db["safety_flags"]
+brand_presets_collection = db["brand_presets"]
+model_prompts_collection = db["model_prompts"]
+review_actions_collection = db["review_actions"]
+system_settings_collection = db["system_settings"]
+
+async def init_indexes():
+    """Create database indexes for optimal performance"""
+    # Users indexes
+    await users_collection.create_index("email", unique=True)
+    await users_collection.create_index("id", unique=True)
     
-    # Create indexes
-    await db.appointments.create_index([("staffId", 1), ("startDateTime", 1)])
-    await db.appointments.create_index([("customerId", 1), ("startDateTime", -1)])
-    await db.appointments.create_index([("status", 1)])
-    await db.slot_holds.create_index("expiresAt", expireAfterSeconds=0)
-    await db.users.create_index("email", unique=True, sparse=True)
-    await db.users.create_index("phone", unique=True, sparse=True)
-    await db.coupons.create_index("code", unique=True)
-    await db.notification_jobs.create_index([("runAt", 1), ("status", 1)])
+    # Workspaces indexes
+    await workspaces_collection.create_index("id", unique=True)
+    await workspaces_collection.create_index("owner_id")
     
-    print("Database connected and indexes created")
+    # Workspace members indexes
+    await workspace_members_collection.create_index("id", unique=True)
+    await workspace_members_collection.create_index([("workspace_id", 1), ("user_id", 1)], unique=True)
+    
+    # Brands indexes
+    await brands_collection.create_index("id", unique=True)
+    await brands_collection.create_index("workspace_id")
+    
+    # Connected accounts indexes
+    await connected_accounts_collection.create_index("id", unique=True)
+    await connected_accounts_collection.create_index("brand_id")
+    await connected_accounts_collection.create_index("platform")
+    
+    # Sources indexes
+    await sources_collection.create_index("id", unique=True)
+    await sources_collection.create_index("workspace_id")
+    await sources_collection.create_index("source_type")
+    await sources_collection.create_index("is_active")
+    
+    # Ingested items indexes
+    await ingested_items_collection.create_index("id", unique=True)
+    await ingested_items_collection.create_index("content_hash")
+    await ingested_items_collection.create_index("canonical_url")
+    await ingested_items_collection.create_index([("workspace_id", 1), ("discovered_at", -1)])
+    await ingested_items_collection.create_index("cluster_id")
+    await ingested_items_collection.create_index("status")
+    
+    # Story clusters indexes
+    await story_clusters_collection.create_index("id", unique=True)
+    await story_clusters_collection.create_index([("workspace_id", 1), ("created_at", -1)])
+    await story_clusters_collection.create_index("status")
+    await story_clusters_collection.create_index("trend_score")
+    
+    # Verification records indexes
+    await verification_records_collection.create_index("id", unique=True)
+    await verification_records_collection.create_index("cluster_id")
+    
+    # Generated posts indexes
+    await generated_posts_collection.create_index("id", unique=True)
+    await generated_posts_collection.create_index([("cluster_id", 1), ("platform", 1)])
+    await generated_posts_collection.create_index("status")
+    await generated_posts_collection.create_index("scheduled_at")
+    
+    # Generated assets indexes
+    await generated_assets_collection.create_index("id", unique=True)
+    await generated_assets_collection.create_index("post_id")
+    await generated_assets_collection.create_index("cluster_id")
+    
+    # Schedules indexes
+    await schedules_collection.create_index("id", unique=True)
+    await schedules_collection.create_index([("scheduled_at", 1), ("status", 1)])
+    await schedules_collection.create_index("account_id")
+    
+    # Publish logs indexes
+    await publish_logs_collection.create_index("id", unique=True)
+    await publish_logs_collection.create_index([("account_id", 1), ("published_at", -1)])
+    await publish_logs_collection.create_index("post_id")
+    
+    # Analytics snapshots indexes
+    await analytics_snapshots_collection.create_index("id", unique=True)
+    await analytics_snapshots_collection.create_index([("post_id", 1), ("captured_at", -1)])
+    
+    print("Database indexes created successfully")
 
-
-async def close_db():
-    global client
-    if client:
-        client.close()
-
-
-def get_db() -> AsyncIOMotorDatabase:
-    return db
+async def get_database_stats():
+    """Get database statistics"""
+    stats = {
+        "users": await users_collection.count_documents({}),
+        "workspaces": await workspaces_collection.count_documents({}),
+        "brands": await brands_collection.count_documents({}),
+        "connected_accounts": await connected_accounts_collection.count_documents({}),
+        "sources": await sources_collection.count_documents({}),
+        "ingested_items": await ingested_items_collection.count_documents({}),
+        "story_clusters": await story_clusters_collection.count_documents({}),
+        "generated_posts": await generated_posts_collection.count_documents({}),
+        "schedules": await schedules_collection.count_documents({}),
+        "publish_logs": await publish_logs_collection.count_documents({})
+    }
+    return stats

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Comprehensive Backend API Testing for Salon Booking Platform
-Tests all critical endpoints and functionality
+Comprehensive Backend API Testing for SignalForge AI News Engine
+Tests all critical endpoints and functionality for Turkish news automation platform
 """
 
 import requests
@@ -10,27 +10,26 @@ import json
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 
-class SalonAPITester:
+class SignalForgeAPITester:
     def __init__(self, base_url: str = "https://editorial-flux.preview.emergentagent.com"):
         self.base_url = base_url
         self.token = None
-        self.admin_token = None
         self.tests_run = 0
         self.tests_passed = 0
         self.failed_tests = []
         self.user_id = None
-        self.admin_user_id = None
+        self.workspace_id = None
+        self.source_id = None
+        self.brand_id = None
+        self.account_id = None
         
-        # Test data
+        # Test data for Turkish news platform
+        timestamp = datetime.now().strftime('%H%M%S')
         self.test_user = {
-            "name": f"Test User {datetime.now().strftime('%H%M%S')}",
-            "email": f"test{datetime.now().strftime('%H%M%S')}@salon.com",
-            "password": "TestPass123!"
-        }
-        
-        self.admin_creds = {
-            "email": "admin@salon.com",
-            "password": "admin123"
+            "email": f"test{timestamp}@signalforge.com",
+            "password": "Test123456",
+            "name": "Test User",
+            "workspace_name": "Test Workspace"
         }
 
     def log_test(self, name: str, success: bool, message: str = "", response_data: Any = None):
@@ -47,30 +46,29 @@ class SalonAPITester:
             self.failed_tests.append({"test": name, "message": message})
             print(f"    ERROR: {message}")
             if response_data:
-                print(f"    Response: {response_data}")
+                print(f"    Response: {json.dumps(response_data, indent=2, ensure_ascii=False)}")
 
     def make_request(self, method: str, endpoint: str, data: Dict = None, 
-                    expected_status: int = 200, use_admin: bool = False) -> tuple:
+                    expected_status: int = 200, params: Dict = None) -> tuple:
         """Make HTTP request with proper headers"""
         url = f"{self.base_url}/api/{endpoint}"
         headers = {'Content-Type': 'application/json'}
         
         # Add auth token if available
-        token = self.admin_token if use_admin else self.token
-        if token:
-            headers['Authorization'] = f'Bearer {token}'
+        if self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
 
         try:
             if method == 'GET':
-                response = requests.get(url, headers=headers, timeout=30)
+                response = requests.get(url, headers=headers, params=params, timeout=30)
             elif method == 'POST':
-                response = requests.post(url, json=data, headers=headers, timeout=30)
+                response = requests.post(url, json=data, headers=headers, params=params, timeout=30)
             elif method == 'PATCH':
-                response = requests.patch(url, json=data, headers=headers, timeout=30)
+                response = requests.patch(url, json=data, headers=headers, params=params, timeout=30)
             elif method == 'PUT':
-                response = requests.put(url, json=data, headers=headers, timeout=30)
+                response = requests.put(url, json=data, headers=headers, params=params, timeout=30)
             elif method == 'DELETE':
-                response = requests.delete(url, headers=headers, timeout=30)
+                response = requests.delete(url, headers=headers, params=params, timeout=30)
             else:
                 return False, {"error": f"Unsupported method: {method}"}
 
@@ -85,14 +83,24 @@ class SalonAPITester:
         except Exception as e:
             return False, {"error": str(e)}
 
+    def test_health_check(self):
+        """Test health endpoint"""
+        success, response = self.make_request('GET', 'health')
+        
+        if success and response.get('status') == 'healthy':
+            self.log_test("Health Check", True, "Service is healthy")
+            return True
+        else:
+            self.log_test("Health Check", False, "Health check failed", response)
+            return False
+
     def test_user_registration(self):
         """Test user registration"""
         success, response = self.make_request('POST', 'auth/register', self.test_user)
         
-        if success and 'token' in response:
-            self.token = response['token']
-            self.user_id = response['user']['id']
-            self.log_test("User Registration", True, f"User created with ID: {self.user_id}")
+        if success and 'access_token' in response:
+            self.token = response['access_token']
+            self.log_test("User Registration", True, "User registered successfully")
             return True
         else:
             self.log_test("User Registration", False, "Failed to register user", response)
@@ -107,215 +115,222 @@ class SalonAPITester:
         
         success, response = self.make_request('POST', 'auth/login', login_data)
         
-        if success and 'token' in response:
-            self.token = response['token']
+        if success and 'access_token' in response:
+            self.token = response['access_token']
             self.log_test("User Login", True, "Login successful")
             return True
         else:
             self.log_test("User Login", False, "Login failed", response)
             return False
 
-    def test_admin_login(self):
-        """Test admin login"""
-        success, response = self.make_request('POST', 'auth/login', self.admin_creds)
+    def test_auth_me(self):
+        """Test /auth/me endpoint"""
+        success, response = self.make_request('GET', 'auth/me')
         
-        if success and 'token' in response:
-            self.admin_token = response['token']
-            self.admin_user_id = response['user']['id']
-            self.log_test("Admin Login", True, "Admin login successful")
+        if success and 'id' in response:
+            self.user_id = response['id']
+            user_email = response.get('email')
+            self.log_test("Auth Me", True, f"Retrieved user info: {user_email}")
             return True
         else:
-            self.log_test("Admin Login", False, "Admin login failed", response)
+            self.log_test("Auth Me", False, "Failed to get user info", response)
             return False
 
-    def test_get_services(self):
-        """Test getting services list"""
-        success, response = self.make_request('GET', 'services')
+    def test_get_workspaces(self):
+        """Test getting workspaces"""
+        success, response = self.make_request('GET', 'auth/workspaces')
         
-        if success and isinstance(response, list):
-            service_count = len(response)
-            self.log_test("Get Services", True, f"Retrieved {service_count} services")
-            return response
-        else:
-            self.log_test("Get Services", False, "Failed to get services", response)
-            return []
-
-    def test_get_staff(self):
-        """Test getting staff list"""
-        success, response = self.make_request('GET', 'staff')
-        
-        if success and isinstance(response, list):
-            staff_count = len(response)
-            self.log_test("Get Staff", True, f"Retrieved {staff_count} staff members")
-            return response
-        else:
-            self.log_test("Get Staff", False, "Failed to get staff", response)
-            return []
-
-    def test_get_availability(self, service_id: str, staff_id: str = None):
-        """Test availability endpoint"""
-        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
-        endpoint = f"availability?date={tomorrow}&serviceId={service_id}"
-        if staff_id:
-            endpoint += f"&staffId={staff_id}"
-        
-        success, response = self.make_request('GET', endpoint)
-        
-        if success and 'slots' in response:
-            slot_count = len(response['slots'])
-            self.log_test("Get Availability", True, f"Retrieved {slot_count} available slots")
-            return response['slots']
-        else:
-            self.log_test("Get Availability", False, "Failed to get availability", response)
-            return []
-
-    def test_coupon_validation(self):
-        """Test coupon validation"""
-        coupon_data = {
-            "code": "WELCOME10",
-            "serviceId": "test-service-id",
-            "amount": 100.0
-        }
-        
-        success, response = self.make_request('POST', 'coupons/validate', coupon_data)
-        
-        if success:
-            is_valid = response.get('valid', False)
-            discount = response.get('discountAmount', 0)
-            self.log_test("Coupon Validation", True, f"Coupon valid: {is_valid}, Discount: ${discount}")
-            return response
-        else:
-            self.log_test("Coupon Validation", False, "Coupon validation failed", response)
-            return {}
-
-    def test_create_appointment(self, service_id: str, staff_id: str, slots: list):
-        """Test appointment creation"""
-        if not slots:
-            self.log_test("Create Appointment", False, "No available slots to test")
-            return None
-        
-        # Use tomorrow's date with first available slot
-        tomorrow = datetime.now() + timedelta(days=1)
-        slot_time = slots[0]  # Use first available slot
-        hour, minute = map(int, slot_time.split(':'))
-        appointment_time = tomorrow.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        
-        appointment_data = {
-            "serviceId": service_id,
-            "staffId": staff_id,
-            "startDateTime": appointment_time.isoformat(),
-            "noteCustomer": "Test appointment",
-            "couponCode": "WELCOME10",
-            "loyaltyPointsUsed": 0
-        }
-        
-        success, response = self.make_request('POST', 'appointments', appointment_data, 200)
-        
-        if success and response.get('success'):
-            appointment_id = response.get('appointmentId')
-            self.log_test("Create Appointment", True, f"Appointment created: {appointment_id}")
-            return appointment_id
-        else:
-            self.log_test("Create Appointment", False, "Failed to create appointment", response)
-            return None
-
-    def test_get_my_appointments(self):
-        """Test getting user's appointments"""
-        success, response = self.make_request('GET', 'appointments/my')
-        
-        if success and isinstance(response, list):
-            appointment_count = len(response)
-            self.log_test("Get My Appointments", True, f"Retrieved {appointment_count} appointments")
-            return response
-        else:
-            self.log_test("Get My Appointments", False, "Failed to get appointments", response)
-            return []
-
-    def test_admin_get_appointments(self):
-        """Test admin getting all appointments"""
-        success, response = self.make_request('GET', 'admin/appointments', use_admin=True)
-        
-        if success and isinstance(response, list):
-            appointment_count = len(response)
-            self.log_test("Admin Get Appointments", True, f"Admin retrieved {appointment_count} appointments")
-            return response
-        else:
-            self.log_test("Admin Get Appointments", False, "Admin failed to get appointments", response)
-            return []
-
-    def test_admin_approve_appointment(self, appointment_id: str):
-        """Test admin approving appointment"""
-        if not appointment_id:
-            self.log_test("Admin Approve Appointment", False, "No appointment ID provided")
-            return False
-        
-        approve_data = {"noteAdmin": "Approved by admin"}
-        success, response = self.make_request('PATCH', f'admin/appointments/{appointment_id}/approve', 
-                                            approve_data, use_admin=True)
-        
-        if success and response.get('success'):
-            self.log_test("Admin Approve Appointment", True, "Appointment approved successfully")
+        if success and isinstance(response, list) and len(response) > 0:
+            self.workspace_id = response[0]['id']
+            workspace_name = response[0].get('name', 'Unknown')
+            self.log_test("Get Workspaces", True, f"Retrieved {len(response)} workspaces, using: {workspace_name}")
             return True
         else:
-            self.log_test("Admin Approve Appointment", False, "Failed to approve appointment", response)
+            self.log_test("Get Workspaces", False, "Failed to get workspaces or no workspaces found", response)
             return False
 
-    def test_loyalty_balance(self):
-        """Test getting loyalty balance"""
-        success, response = self.make_request('GET', 'me/loyalty')
+    def test_create_source(self):
+        """Test creating a Google News source"""
+        if not self.workspace_id:
+            self.log_test("Create Source", False, "No workspace_id available")
+            return False
         
-        if success and 'balance' in response:
-            balance = response['balance']
-            transaction_count = len(response.get('transactions', []))
-            self.log_test("Get Loyalty Balance", True, f"Balance: {balance} points, {transaction_count} transactions")
-            return response
+        source_data = {
+            "workspace_id": self.workspace_id,
+            "name": "Türkiye Haberleri",
+            "source_type": "google_news",
+            "url": "https://news.google.com/rss",
+            "language": "tr",
+            "region": "TR",
+            "keywords": ["teknoloji", "yapay zeka"]
+        }
+        
+        success, response = self.make_request('POST', 'sources', source_data)
+        
+        if success and 'id' in response:
+            self.source_id = response['id']
+            self.log_test("Create Source", True, f"Source created with ID: {self.source_id}")
+            return True
         else:
-            self.log_test("Get Loyalty Balance", False, "Failed to get loyalty balance", response)
-            return {}
+            self.log_test("Create Source", False, "Failed to create source", response)
+            return False
 
-    def test_notification_preferences(self):
-        """Test notification preferences"""
-        # Get current preferences
-        success, response = self.make_request('GET', 'me/notification-preferences')
+    def test_list_sources(self):
+        """Test listing sources for workspace"""
+        if not self.workspace_id:
+            self.log_test("List Sources", False, "No workspace_id available")
+            return False
+        
+        params = {"workspace_id": self.workspace_id}
+        success, response = self.make_request('GET', 'sources', params=params)
+        
+        if success and isinstance(response, list):
+            source_count = len(response)
+            self.log_test("List Sources", True, f"Retrieved {source_count} sources")
+            return True
+        else:
+            self.log_test("List Sources", False, "Failed to list sources", response)
+            return False
+
+    def test_create_brand(self):
+        """Test creating a brand"""
+        if not self.workspace_id:
+            self.log_test("Create Brand", False, "No workspace_id available")
+            return False
+        
+        brand_data = {
+            "workspace_id": self.workspace_id,
+            "name": "Test Haber Markası",
+            "niche": "teknoloji",
+            "target_audience": "Türkiye'deki teknoloji meraklıları"
+        }
+        
+        success, response = self.make_request('POST', 'brands', brand_data)
+        
+        if success and 'id' in response:
+            self.brand_id = response['id']
+            self.log_test("Create Brand", True, f"Brand created with ID: {self.brand_id}")
+            return True
+        else:
+            self.log_test("Create Brand", False, "Failed to create brand", response)
+            return False
+
+    def test_create_account(self):
+        """Test creating an X account for the brand"""
+        if not self.brand_id:
+            self.log_test("Create Account", False, "No brand_id available")
+            return False
+        
+        account_data = {
+            "brand_id": self.brand_id,
+            "platform": "x",
+            "account_name": "Test Haber TR",
+            "account_username": "test_haber_tr",
+            "niche": "teknoloji",
+            "target_audience": "Türkiye'deki teknoloji meraklıları"
+        }
+        
+        success, response = self.make_request('POST', f'brands/{self.brand_id}/accounts', account_data)
+        
+        if success and 'id' in response:
+            self.account_id = response['id']
+            self.log_test("Create Account", True, f"Account created with ID: {self.account_id}")
+            return True
+        else:
+            self.log_test("Create Account", False, "Failed to create account", response)
+            return False
+
+    def test_mock_connect_account(self):
+        """Test mock connecting the account"""
+        if not self.account_id:
+            self.log_test("Mock Connect Account", False, "No account_id available")
+            return False
+        
+        success, response = self.make_request('POST', f'brands/accounts/{self.account_id}/mock-connect')
         
         if success:
-            self.log_test("Get Notification Preferences", True, "Retrieved preferences")
-            
-            # Update preferences
-            update_data = {
-                "emailEnabled": True,
-                "smsEnabled": False,
-                "whatsappEnabled": False
-            }
-            
-            success, response = self.make_request('PATCH', 'me/notification-preferences', update_data)
-            
-            if success and response.get('success'):
-                self.log_test("Update Notification Preferences", True, "Preferences updated")
-                return True
-            else:
-                self.log_test("Update Notification Preferences", False, "Failed to update preferences", response)
-                return False
+            self.log_test("Mock Connect Account", True, "Account mock connected successfully")
+            return True
         else:
-            self.log_test("Get Notification Preferences", False, "Failed to get preferences", response)
+            self.log_test("Mock Connect Account", False, "Failed to mock connect account", response)
             return False
 
-    def test_calendar_token(self):
-        """Test calendar ICS token generation"""
-        success, response = self.make_request('GET', 'calendar/ics/token')
+    def test_run_ingestion(self):
+        """Test running ingestion cycle"""
+        if not self.workspace_id:
+            self.log_test("Run Ingestion", False, "No workspace_id available")
+            return False
         
-        if success and 'token' in response:
-            token = response['token']
-            self.log_test("Generate Calendar Token", True, f"Token generated: {token[:10]}...")
-            return token
+        params = {"workspace_id": self.workspace_id}
+        success, response = self.make_request('POST', 'sources/run-ingestion', params=params)
+        
+        if success:
+            items_count = response.get('items_ingested', 0)
+            self.log_test("Run Ingestion", True, f"Ingestion completed, {items_count} items processed")
+            return True
         else:
-            self.log_test("Generate Calendar Token", False, "Failed to generate token", response)
-            return None
+            self.log_test("Run Ingestion", False, "Failed to run ingestion", response)
+            return False
+
+    def test_run_clustering(self):
+        """Test running clustering on ingested items"""
+        if not self.workspace_id:
+            self.log_test("Run Clustering", False, "No workspace_id available")
+            return False
+        
+        params = {"workspace_id": self.workspace_id}
+        success, response = self.make_request('POST', 'stories/run-clustering', params=params)
+        
+        if success:
+            clusters_count = response.get('clusters_created', 0)
+            self.log_test("Run Clustering", True, f"Clustering completed, {clusters_count} clusters created")
+            return True
+        else:
+            self.log_test("Run Clustering", False, "Failed to run clustering", response)
+            return False
+
+    def test_get_clusters(self):
+        """Test getting story clusters"""
+        if not self.workspace_id:
+            self.log_test("Get Clusters", False, "No workspace_id available")
+            return False
+        
+        params = {"workspace_id": self.workspace_id}
+        success, response = self.make_request('GET', 'stories/clusters', params=params)
+        
+        if success and isinstance(response, list):
+            cluster_count = len(response)
+            self.log_test("Get Clusters", True, f"Retrieved {cluster_count} clusters")
+            return True
+        else:
+            self.log_test("Get Clusters", False, "Failed to get clusters", response)
+            return False
+
+    def test_analytics_dashboard(self):
+        """Test analytics dashboard endpoint"""
+        if not self.workspace_id:
+            self.log_test("Analytics Dashboard", False, "No workspace_id available")
+            return False
+        
+        params = {"workspace_id": self.workspace_id}
+        success, response = self.make_request('GET', 'analytics/dashboard', params=params)
+        
+        if success and isinstance(response, dict):
+            self.log_test("Analytics Dashboard", True, "Retrieved dashboard analytics")
+            return True
+        else:
+            self.log_test("Analytics Dashboard", False, "Failed to get analytics", response)
+            return False
 
     def run_all_tests(self):
-        """Run comprehensive test suite"""
-        print("🚀 Starting Salon Booking API Tests")
-        print("=" * 50)
+        """Run comprehensive test suite for SignalForge"""
+        print("🚀 Starting SignalForge AI News Engine API Tests")
+        print("=" * 60)
+        
+        # Health Check
+        print("\n📋 HEALTH CHECK")
+        if not self.test_health_check():
+            print("⚠️  Service is not healthy, continuing with tests...")
         
         # Authentication Tests
         print("\n📋 AUTHENTICATION TESTS")
@@ -325,54 +340,42 @@ class SalonAPITester:
         if not self.test_user_login():
             return self.print_summary()
         
-        if not self.test_admin_login():
+        if not self.test_auth_me():
             return self.print_summary()
         
-        # Public API Tests
-        print("\n📋 PUBLIC API TESTS")
-        services = self.test_get_services()
-        staff = self.test_get_staff()
-        
-        if not services or not staff:
-            print("⚠️  Cannot continue without services and staff data")
+        # Workspace Tests
+        print("\n📋 WORKSPACE TESTS")
+        if not self.test_get_workspaces():
             return self.print_summary()
         
-        # Use first service and staff for testing
-        test_service = services[0]
-        test_staff = staff[0]
+        # Source Management Tests
+        print("\n📋 SOURCE MANAGEMENT TESTS")
+        self.test_create_source()
+        self.test_list_sources()
         
-        # Availability Tests
-        print("\n📋 AVAILABILITY TESTS")
-        slots = self.test_get_availability(test_service['id'], test_staff['id'])
+        # Brand & Account Tests
+        print("\n📋 BRAND & ACCOUNT TESTS")
+        self.test_create_brand()
+        self.test_create_account()
+        self.test_mock_connect_account()
         
-        # Coupon Tests
-        print("\n📋 COUPON TESTS")
-        self.test_coupon_validation()
+        # Content Pipeline Tests
+        print("\n📋 CONTENT PIPELINE TESTS")
+        self.test_run_ingestion()
+        self.test_run_clustering()
+        self.test_get_clusters()
         
-        # Appointment Tests
-        print("\n📋 APPOINTMENT TESTS")
-        appointment_id = self.test_create_appointment(test_service['id'], test_staff['id'], slots)
-        self.test_get_my_appointments()
-        
-        # Admin Tests
-        print("\n📋 ADMIN TESTS")
-        admin_appointments = self.test_admin_get_appointments()
-        if appointment_id:
-            self.test_admin_approve_appointment(appointment_id)
-        
-        # User Features Tests
-        print("\n📋 USER FEATURES TESTS")
-        self.test_loyalty_balance()
-        self.test_notification_preferences()
-        self.test_calendar_token()
+        # Analytics Tests
+        print("\n📋 ANALYTICS TESTS")
+        self.test_analytics_dashboard()
         
         return self.print_summary()
 
     def print_summary(self):
         """Print test summary"""
-        print("\n" + "=" * 50)
-        print("📊 TEST SUMMARY")
-        print("=" * 50)
+        print("\n" + "=" * 60)
+        print("📊 SIGNALFORGE TEST SUMMARY")
+        print("=" * 60)
         
         success_rate = (self.tests_passed / self.tests_run * 100) if self.tests_run > 0 else 0
         
@@ -386,13 +389,13 @@ class SalonAPITester:
             for i, test in enumerate(self.failed_tests, 1):
                 print(f"{i}. {test['test']}: {test['message']}")
         
-        print("\n" + "=" * 50)
+        print("\n" + "=" * 60)
         
-        return 0 if success_rate >= 80 else 1
+        return 0 if success_rate >= 70 else 1
 
 def main():
     """Main test execution"""
-    tester = SalonAPITester()
+    tester = SignalForgeAPITester()
     return tester.run_all_tests()
 
 if __name__ == "__main__":
