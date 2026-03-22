@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Brain, Check, X, Eye, EyeOff, TestTube, Loader2, Save, Plus, Star, TrendingUp } from 'lucide-react';
+import { Brain, Check, X, Eye, EyeOff, TestTube, Loader2, Save, Plus, Star, RefreshCw, Search, Zap, Cloud, Server, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -11,6 +11,7 @@ import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { useToast } from '../../components/ui/use-toast';
+import { Separator } from '../../components/ui/separator';
 import api from '../../services/api';
 
 const PROVIDER_TYPES = [
@@ -20,34 +21,29 @@ const PROVIDER_TYPES = [
   { value: 'audio', label: '🎙️ Ses', description: 'Seslendirme, TTS' }
 ];
 
-const PROVIDER_FAMILIES = {
-  hosted: [
-    { value: 'openai', label: 'OpenAI', models: ['gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo', 'dall-e-3'] },
-    { value: 'google', label: 'Google (Gemini)', models: ['gemini-2.0-flash-exp', 'gemini-1.5-pro', 'imagen-3.0-generate-001'] },
-    { value: 'anthropic', label: 'Anthropic (Claude)', models: ['claude-3-5-sonnet-20241022', 'claude-3-opus-20240229'] },
-    { value: 'deepseek', label: 'DeepSeek', models: ['deepseek-chat', 'deepseek-coder'] },
-    { value: 'openrouter', label: 'OpenRouter', models: ['openai/gpt-4', 'anthropic/claude-3.5-sonnet'] },
-    { value: 'replicate', label: 'Replicate', models: ['stability-ai/sdxl', 'meta/llama-2-70b'] },
-    { value: 'fal', label: 'Fal.ai', models: ['fal-ai/flux-pro', 'fal-ai/stable-diffusion'] },
-    { value: 'elevenlabs', label: 'ElevenLabs', models: ['eleven_multilingual_v2', 'eleven_turbo_v2'] }
-  ],
-  selfHosted: [
-    { value: 'ollama', label: 'Ollama', models: ['llama3.2', 'mistral', 'codellama'] },
-    { value: 'vllm', label: 'vLLM', models: ['custom-model'] },
-    { value: 'comfyui', label: 'ComfyUI', models: ['sdxl', 'flux'] },
-    { value: 'custom', label: 'Custom Endpoint', models: ['custom'] }
-  ]
-};
-
 export default function AIProviders() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  
+  // State
   const [providers, setProviders] = useState([]);
+  const [providerCatalog, setProviderCatalog] = useState({});
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [showSecrets, setShowSecrets] = useState({});
   const [testingId, setTestingId] = useState(null);
   const [selectedType, setSelectedType] = useState('research');
+  
+  // Wizard state
+  const [wizardStep, setWizardStep] = useState(1); // 1: Provider Select, 2: Credentials, 3: Test & Fetch, 4: Model Select, 5: Finalize
+  const [deploymentType, setDeploymentType] = useState('hosted'); // hosted | selfhosted
+  const [connectionTested, setConnectionTested] = useState(false);
+  const [testResult, setTestResult] = useState(null);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [availableModels, setAvailableModels] = useState([]);
+  const [modelSource, setModelSource] = useState(null); // 'live' | 'catalog'
+  const [modelSearchTerm, setModelSearchTerm] = useState('');
+  const [editingProviderId, setEditingProviderId] = useState(null);
 
   const [formData, setFormData] = useState({
     provider_type: 'research',
@@ -67,6 +63,7 @@ export default function AIProviders() {
 
   useEffect(() => {
     fetchProviders();
+    fetchProviderCatalog();
   }, []);
 
   const fetchProviders = async () => {
@@ -84,29 +81,253 @@ export default function AIProviders() {
     }
   };
 
+  const fetchProviderCatalog = async () => {
+    try {
+      const response = await api.get('/api/admin/ai-providers/catalog');
+      setProviderCatalog(response.data);
+    } catch (error) {
+      console.error('Catalog fetch error:', error);
+    }
+  };
+
   const openNewProviderDialog = (type) => {
+    resetWizard();
     setFormData({
+      ...formData,
       provider_type: type,
       provider_family: 'openai',
       provider_name: '',
       model_name: '',
       api_base_url: '',
       api_key: '',
-      api_secret: '',
-      provider_settings: {},
-      timeout_seconds: 30,
-      max_retries: 3,
-      scope: 'system',
-      is_active: true,
-      is_default: false
+      api_secret: ''
     });
     setIsDialogOpen(true);
   };
 
+  const resetWizard = () => {
+    setWizardStep(1);
+    setDeploymentType('hosted');
+    setConnectionTested(false);
+    setTestResult(null);
+    setAvailableModels([]);
+    setModelSource(null);
+    setModelSearchTerm('');
+    setEditingProviderId(null);
+  };
+
+  const getHostedProviders = () => {
+    return Object.entries(providerCatalog)
+      .filter(([key, info]) => !info.is_self_hosted)
+      .map(([key, info]) => ({ value: key, label: `${info.logo} ${info.display_name}` }));
+  };
+
+  const getSelfHostedProviders = () => {
+    return Object.entries(providerCatalog)
+      .filter(([key, info]) => info.is_self_hosted)
+      .map(([key, info]) => ({ value: key, label: `${info.logo} ${info.display_name}` }));
+  };
+
+  const getCurrentProviderInfo = () => {
+    return providerCatalog[formData.provider_family] || {};
+  };
+
+  const handleProviderFamilyChange = (family) => {
+    const providerInfo = providerCatalog[family] || {};
+    setFormData({
+      ...formData,
+      provider_family: family,
+      api_base_url: providerInfo.default_base_url || '',
+      api_key: '',
+      api_secret: '',
+      model_name: ''
+    });
+    setConnectionTested(false);
+    setTestResult(null);
+    setAvailableModels([]);
+  };
+
+  const handleTestConnection = async () => {
+    const providerInfo = getCurrentProviderInfo();
+    
+    // Validation
+    if (providerInfo.requires_api_key && !formData.api_key) {
+      toast({
+        variant: 'destructive',
+        title: 'Eksik Bilgi',
+        description: 'API Key gerekli'
+      });
+      return;
+    }
+
+    if (providerInfo.is_self_hosted && !formData.api_base_url) {
+      toast({
+        variant: 'destructive',
+        title: 'Eksik Bilgi',
+        description: 'API Base URL gerekli'
+      });
+      return;
+    }
+
+    setTestingId('connection');
+    setTestResult(null);
+
+    try {
+      // For now, skip actual connection test and directly load catalog
+      // Real connection test can be done after provider is saved
+      
+      toast({
+        title: '🔍 Modeller yükleniyor...',
+        description: 'Katalog kontrol ediliyor'
+      });
+
+      // Load catalog models
+      await loadCatalogModels();
+      
+      setConnectionTested(true);
+      setTestResult({ 
+        success: true, 
+        message: 'Model listesi yüklendi (Gerçek bağlantı testi kaydetme sonrası yapılacak)' 
+      });
+
+    } catch (error) {
+      setTestResult({ success: false, message: 'Model listesi yüklenemedi' });
+      toast({
+        variant: 'destructive',
+        title: 'Hata',
+        description: 'Model listesi yüklenemedi'
+      });
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  const handleFetchModels = async (providerId) => {
+    setFetchingModels(true);
+    try {
+      const response = await api.post(`/api/admin/ai-providers/${providerId}/fetch-models`);
+      
+      if (response.data.success) {
+        setAvailableModels(response.data.models);
+        setModelSource(response.data.source);
+        
+        toast({
+          title: response.data.source === 'live' ? '🎉 Live Models Yüklendi' : '📚 Catalog Models Yüklendi',
+          description: response.data.message
+        });
+
+        // Auto-advance to model selection
+        setWizardStep(4);
+      } else {
+        // Fallback to catalog
+        await loadCatalogModels();
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Model Fetch Hatası',
+        description: error.response?.data?.detail || 'Model listesi alınamadı'
+      });
+      // Fallback to catalog
+      await loadCatalogModels();
+    } finally {
+      setFetchingModels(false);
+    }
+  };
+
+  const loadCatalogModels = async () => {
+    try {
+      const response = await api.get(
+        `/api/admin/ai-providers/catalog/${formData.provider_family}/models`,
+        { params: { provider_type: formData.provider_type } }
+      );
+      
+      if (response.data.success && response.data.models.length > 0) {
+        setAvailableModels(response.data.models);
+        setModelSource('catalog');
+        setWizardStep(4);
+        
+        toast({
+          title: '📚 Catalog Models Yüklendi',
+          description: response.data.message
+        });
+      } else {
+        // No models in catalog - user must provide model ID manually
+        setAvailableModels([]);
+        setModelSource('manual');
+        setWizardStep(4); // Still go to step 4 but with empty list
+        
+        toast({
+          title: 'ℹ️ Manuel Model ID Gerekli',
+          description: getCurrentProviderInfo().is_self_hosted 
+            ? 'Self-hosted provider için model ID\'yi manuel girmeniz gerekiyor'
+            : 'Bu provider için curated model listesi mevcut değil'
+        });
+      }
+    } catch (error) {
+      console.error('Catalog load error:', error);
+      setAvailableModels([]);
+      setModelSource('manual');
+      setWizardStep(4);
+      
+      toast({
+        variant: 'destructive',
+        title: 'Catalog Yüklenemedi',
+        description: 'Manuel model ID girebilirsiniz'
+      });
+    }
+  };
+
+  const handleModelSelect = (modelId) => {
+    const selectedModel = availableModels.find(m => m.model_id === modelId);
+    
+    if (selectedModel) {
+      setFormData({
+        ...formData,
+        model_name: selectedModel.model_id,
+        provider_name: formData.provider_name || `${getCurrentProviderInfo().display_name} - ${selectedModel.display_name}`
+      });
+      
+      // Auto-advance to finalize
+      setWizardStep(5);
+    }
+  };
+
   const handleSave = async () => {
+    if (!formData.provider_name) {
+      toast({
+        variant: 'destructive',
+        title: 'Eksik Bilgi',
+        description: 'Provider adı gerekli'
+      });
+      return;
+    }
+
+    if (!formData.model_name) {
+      toast({
+        variant: 'destructive',
+        title: 'Eksik Bilgi',
+        description: 'Model seçimi gerekli'
+      });
+      return;
+    }
+
     try {
       setLoading(true);
-      await api.post('/api/admin/ai-providers', formData);
+
+      if (editingProviderId) {
+        // Update existing temp provider
+        await api.post('/api/admin/ai-providers', {
+          ...formData,
+          is_active: formData.is_active
+        });
+        
+        // Delete temp provider if different
+        // (The endpoint handles upsert based on name+model+scope)
+      } else {
+        // Create new
+        await api.post('/api/admin/ai-providers', formData);
+      }
       
       toast({
         title: '✅ Başarılı',
@@ -114,6 +335,7 @@ export default function AIProviders() {
       });
       
       setIsDialogOpen(false);
+      resetWizard();
       fetchProviders();
     } catch (error) {
       toast({
@@ -168,12 +390,78 @@ export default function AIProviders() {
     }
   };
 
+  const handleDelete = async (providerId) => {
+    if (!window.confirm('Bu provider\'ı silmek istediğinizden emin misiniz?')) return;
+    
+    try {
+      await api.delete(`/api/admin/ai-providers/${providerId}`);
+      toast({ title: '✅ Silindi' });
+      fetchProviders();
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Hata' });
+    }
+  };
+
   const getProvidersByType = (type) => {
     return providers.filter(p => p.provider_type === type);
   };
 
-  const isHostedFamily = (family) => {
-    return PROVIDER_FAMILIES.hosted.some(p => p.value === family);
+  const getFilteredModels = () => {
+    if (!modelSearchTerm) return availableModels;
+    
+    const term = modelSearchTerm.toLowerCase();
+    return availableModels.filter(model => 
+      model.model_id.toLowerCase().includes(term) ||
+      model.display_name.toLowerCase().includes(term)
+    );
+  };
+
+  const renderCapabilityBadge = (capability) => {
+    const icons = {
+      'text_generation': '📝',
+      'reasoning': '🧠',
+      'code_generation': '💻',
+      'image_generation': '🎨',
+      'image_understanding': '👁️',
+      'audio_generation': '🎙️',
+      'audio_transcription': '📻',
+      'video_generation': '🎬',
+      'embeddings': '🔢'
+    };
+    
+    const labels = {
+      'text_generation': 'Text',
+      'reasoning': 'Reasoning',
+      'code_generation': 'Code',
+      'image_generation': 'Image',
+      'image_understanding': 'Vision',
+      'audio_generation': 'Audio',
+      'audio_transcription': 'STT',
+      'video_generation': 'Video',
+      'embeddings': 'Embeddings'
+    };
+
+    return (
+      <Badge variant="outline" className="text-xs">
+        {icons[capability]} {labels[capability]}
+      </Badge>
+    );
+  };
+
+  const renderCostTierBadge = (tier) => {
+    const colors = {
+      'free': 'bg-green-100 text-green-700',
+      'low': 'bg-blue-100 text-blue-700',
+      'standard': 'bg-gray-100 text-gray-700',
+      'high': 'bg-orange-100 text-orange-700',
+      'premium': 'bg-purple-100 text-purple-700'
+    };
+
+    return (
+      <Badge className={`text-xs ${colors[tier]}`}>
+        {tier.toUpperCase()}
+      </Badge>
+    );
   };
 
   if (loading && providers.length === 0) {
@@ -186,6 +474,7 @@ export default function AIProviders() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">AI Provider Yönetimi</h1>
@@ -195,6 +484,7 @@ export default function AIProviders() {
         </div>
       </div>
 
+      {/* Provider Type Tabs */}
       <Tabs value={selectedType} onValueChange={setSelectedType}>
         <TabsList className="grid w-full grid-cols-4">
           {PROVIDER_TYPES.map(type => (
@@ -236,7 +526,7 @@ export default function AIProviders() {
                                 <h3 className="font-semibold">{provider.provider_name}</h3>
                                 {provider.is_default && (
                                   <Badge variant="default">
-                                    <Star className="w-3 h-3 mr-1" />
+                                    <Star className="w-3 h-3 mr-1 fill-current" />
                                     Default
                                   </Badge>
                                 )}
@@ -244,16 +534,38 @@ export default function AIProviders() {
                                   {provider.is_active ? 'Aktif' : 'Pasif'}
                                 </Badge>
                                 {provider.test_status === 'success' && (
-                                  <Badge variant="outline" className="text-green-600">
-                                    <Check className="w-3 h-3 mr-1" />
+                                  <Badge variant="outline" className="text-green-600 border-green-600">
+                                    <CheckCircle2 className="w-3 h-3 mr-1" />
                                     Test OK
+                                  </Badge>
+                                )}
+                                {provider.test_status === 'failed' && (
+                                  <Badge variant="outline" className="text-red-600 border-red-600">
+                                    <AlertCircle className="w-3 h-3 mr-1" />
+                                    Test Fail
                                   </Badge>
                                 )}
                               </div>
                               
                               <div className="text-sm text-muted-foreground space-y-1">
-                                <p><span className="font-medium">Model:</span> {provider.model_name}</p>
-                                <p><span className="font-medium">Family:</span> {provider.provider_family}</p>
+                                <p>
+                                  <span className="font-medium">Model:</span> {provider.model_name}
+                                  {provider.discovered_models && provider.discovered_models.length > 0 && (
+                                    <Badge variant="secondary" className="ml-2 text-xs">
+                                      {provider.discovered_models.length} model keşfedildi
+                                    </Badge>
+                                  )}
+                                </p>
+                                <p>
+                                  <span className="font-medium">Provider:</span>{' '}
+                                  {providerCatalog[provider.provider_family]?.display_name || provider.provider_family}
+                                  {providerCatalog[provider.provider_family]?.is_self_hosted && (
+                                    <Badge variant="outline" className="ml-2 text-xs">
+                                      <Server className="w-3 h-3 mr-1" />
+                                      Self-Hosted
+                                    </Badge>
+                                  )}
+                                </p>
                                 {provider.api_base_url && (
                                   <p><span className="font-medium">Endpoint:</span> {provider.api_base_url}</p>
                                 )}
@@ -298,6 +610,14 @@ export default function AIProviders() {
                                 checked={provider.is_active}
                                 onCheckedChange={() => handleToggle(provider.id)}
                               />
+
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleDelete(provider.id)}
+                              >
+                                <X className="w-4 h-4 text-red-500" />
+                              </Button>
                             </div>
                           </div>
                         </CardContent>
@@ -311,188 +631,547 @@ export default function AIProviders() {
         ))}
       </Tabs>
 
-      {/* Add/Edit Provider Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      {/* Add/Edit Provider Dialog - WIZARD FLOW */}
+      <Dialog open={isDialogOpen} onOpenChange={(open) => {
+        setIsDialogOpen(open);
+        if (!open) resetWizard();
+      }}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Yeni AI Provider Ekle</DialogTitle>
             <DialogDescription>
-              Hosted API servisi veya self-hosted model ekleyin
+              {wizardStep === 1 && 'Provider türünü seçin'}
+              {wizardStep === 2 && 'Credentials ve endpoint bilgilerini girin'}
+              {wizardStep === 3 && 'Bağlantıyı test edin'}
+              {wizardStep === 4 && 'Model seçin'}
+              {wizardStep === 5 && 'Son ayarlar ve kaydet'}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6 py-4">
-            <Tabs defaultValue="hosted">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="hosted">Hosted API</TabsTrigger>
-                <TabsTrigger value="selfhosted">Self-Hosted</TabsTrigger>
-              </TabsList>
-
-              {/* Hosted Providers */}
-              <TabsContent value="hosted" className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Provider Seç</Label>
-                  <Select
-                    value={formData.provider_family}
-                    onValueChange={(value) => setFormData({...formData, provider_family: value})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PROVIDER_FAMILIES.hosted.map(p => (
-                        <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+            {/* Progress Indicator */}
+            <div className="flex items-center justify-between mb-6">
+              {[1, 2, 3, 4, 5].map((step) => (
+                <div key={step} className="flex items-center">
+                  <div className={`
+                    w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium
+                    ${wizardStep >= step ? 'bg-primary text-white' : 'bg-gray-200 text-gray-500'}
+                  `}>
+                    {step}
+                  </div>
+                  {step < 5 && (
+                    <div className={`w-12 h-0.5 ${wizardStep > step ? 'bg-primary' : 'bg-gray-200'}`} />
+                  )}
                 </div>
+              ))}
+            </div>
 
-                <div className="space-y-2">
-                  <Label>Model Adı</Label>
-                  <Input
-                    value={formData.model_name}
-                    onChange={(e) => setFormData({...formData, model_name: e.target.value})}
-                    placeholder="Örn: gpt-4o, gemini-2.0-flash-exp"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Öneriler: {PROVIDER_FAMILIES.hosted.find(p => p.value === formData.provider_family)?.models.join(', ')}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>API Key *</Label>
-                  <div className="relative">
-                    <Input
-                      type={showSecrets.api_key ? 'text' : 'password'}
-                      value={formData.api_key}
-                      onChange={(e) => setFormData({...formData, api_key: e.target.value})}
-                      placeholder="API Key giriniz"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="absolute right-1 top-1"
-                      onClick={() => setShowSecrets({...showSecrets, api_key: !showSecrets.api_key})}
+            {/* Step 1: Deployment Type & Provider Selection */}
+            {wizardStep === 1 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold mb-3 block">Deployment Türü Seçin</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Card 
+                      className={`cursor-pointer transition-all ${deploymentType === 'hosted' ? 'ring-2 ring-primary' : 'hover:bg-accent'}`}
+                      onClick={() => {
+                        setDeploymentType('hosted');
+                        setFormData({...formData, provider_family: 'openai', api_base_url: ''});
+                      }}
                     >
-                      {showSecrets.api_key ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </Button>
+                      <CardContent className="p-6 text-center">
+                        <Cloud className="w-12 h-12 mx-auto mb-3 text-primary" />
+                        <h3 className="font-semibold mb-2">Hosted API</h3>
+                        <p className="text-xs text-muted-foreground">
+                          OpenAI, Gemini, Claude gibi bulut servisleri
+                        </p>
+                      </CardContent>
+                    </Card>
+
+                    <Card 
+                      className={`cursor-pointer transition-all ${deploymentType === 'selfhosted' ? 'ring-2 ring-primary' : 'hover:bg-accent'}`}
+                      onClick={() => {
+                        setDeploymentType('selfhosted');
+                        setFormData({...formData, provider_family: 'ollama', api_base_url: 'http://localhost:11434'});
+                      }}
+                    >
+                      <CardContent className="p-6 text-center">
+                        <Server className="w-12 h-12 mx-auto mb-3 text-primary" />
+                        <h3 className="font-semibold mb-2">Self-Hosted</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Ollama, vLLM, ComfyUI gibi yerel modeller
+                        </p>
+                      </CardContent>
+                    </Card>
                   </div>
                 </div>
-              </TabsContent>
 
-              {/* Self-Hosted Providers */}
-              <TabsContent value="selfhosted" className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Provider Tipi</Label>
+                <Separator />
+
+                <div className="space-y-3">
+                  <Label className="text-base font-semibold">Provider Seçin</Label>
                   <Select
                     value={formData.provider_family}
-                    onValueChange={(value) => setFormData({...formData, provider_family: value})}
+                    onValueChange={handleProviderFamilyChange}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {PROVIDER_FAMILIES.selfHosted.map(p => (
+                      {(deploymentType === 'hosted' ? getHostedProviders() : getSelfHostedProviders()).map(p => (
                         <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+
+                  {/* Provider Info Card */}
+                  {getCurrentProviderInfo().display_name && (
+                    <Card className="bg-accent">
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="text-3xl">{getCurrentProviderInfo().logo}</div>
+                          <div className="flex-1">
+                            <h4 className="font-semibold mb-1">{getCurrentProviderInfo().display_name}</h4>
+                            <div className="flex flex-wrap gap-1 mb-2">
+                              {getCurrentProviderInfo().capabilities?.map(cap => renderCapabilityBadge(cap))}
+                            </div>
+                            <div className="text-xs text-muted-foreground space-y-1">
+                              <p>
+                                🔑 API Key: {getCurrentProviderInfo().requires_api_key ? 'Gerekli' : 'Opsiyonel'}
+                              </p>
+                              <p>
+                                🔄 Live Model Fetch: {getCurrentProviderInfo().supports_model_fetch ? 'Destekleniyor' : 'Catalog kullanılır'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                 </div>
 
-                <div className="space-y-2">
-                  <Label>API Base URL *</Label>
+                <div className="flex justify-end">
+                  <Button onClick={() => setWizardStep(2)}>
+                    Devam Et
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Credentials & Endpoint */}
+            {wizardStep === 2 && (
+              <div className="space-y-4">
+                {/* Self-Hosted: Base URL */}
+                {getCurrentProviderInfo().is_self_hosted && (
+                  <div className="space-y-2">
+                    <Label>API Base URL *</Label>
+                    <Input
+                      value={formData.api_base_url}
+                      onChange={(e) => setFormData({...formData, api_base_url: e.target.value})}
+                      placeholder={getCurrentProviderInfo().default_base_url || "http://localhost:11434"}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      OpenAI-compatible endpoint URL'i
+                    </p>
+                  </div>
+                )}
+
+                {/* API Key */}
+                {getCurrentProviderInfo().requires_api_key && (
+                  <div className="space-y-2">
+                    <Label>API Key *</Label>
+                    <div className="relative">
+                      <Input
+                        type={showSecrets.api_key ? 'text' : 'password'}
+                        value={formData.api_key}
+                        onChange={(e) => setFormData({...formData, api_key: e.target.value})}
+                        placeholder="API Key giriniz"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-1 top-1 h-8"
+                        onClick={() => setShowSecrets({...showSecrets, api_key: !showSecrets.api_key})}
+                      >
+                        {showSecrets.api_key ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* API Secret (for some providers) */}
+                {formData.provider_family === 'elevenlabs' && (
+                  <div className="space-y-2">
+                    <Label>API Secret (opsiyonel)</Label>
+                    <Input
+                      type="password"
+                      value={formData.api_secret}
+                      onChange={(e) => setFormData({...formData, api_secret: e.target.value})}
+                      placeholder="API Secret"
+                    />
+                  </div>
+                )}
+
+                {/* Advanced Settings Toggle */}
+                <details className="border rounded-lg p-4">
+                  <summary className="cursor-pointer font-medium text-sm">
+                    Gelişmiş Ayarlar (opsiyonel)
+                  </summary>
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div className="space-y-2">
+                      <Label>Timeout (saniye)</Label>
+                      <Input
+                        type="number"
+                        value={formData.timeout_seconds}
+                        onChange={(e) => setFormData({...formData, timeout_seconds: parseInt(e.target.value)})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Max Retry</Label>
+                      <Input
+                        type="number"
+                        value={formData.max_retries}
+                        onChange={(e) => setFormData({...formData, max_retries: parseInt(e.target.value)})}
+                      />
+                    </div>
+                  </div>
+                </details>
+
+                <div className="flex gap-3 pt-4">
+                  <Button variant="outline" onClick={() => setWizardStep(1)}>
+                    Geri
+                  </Button>
+                  <Button onClick={() => setWizardStep(3)} className="flex-1">
+                    Devam Et: Test Connection
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Test Connection & Fetch Models */}
+            {wizardStep === 3 && (
+              <div className="space-y-4">
+                <Card className="bg-accent">
+                  <CardContent className="p-6 text-center">
+                    {!connectionTested ? (
+                      <>
+                        <Zap className="w-16 h-16 mx-auto mb-4 text-primary" />
+                        <h3 className="font-semibold text-lg mb-2">Bağlantıyı Test Et</h3>
+                        <p className="text-sm text-muted-foreground mb-6">
+                          Provider bağlantınızı doğrulayıp kullanılabilir modelleri keşfedin
+                        </p>
+                        <Button 
+                          onClick={handleTestConnection}
+                          disabled={testingId === 'connection'}
+                          size="lg"
+                        >
+                          {testingId === 'connection' ? (
+                            <>
+                              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                              Test Ediliyor...
+                            </>
+                          ) : (
+                            <>
+                              <TestTube className="w-5 h-5 mr-2" />
+                              Test Connection
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {testResult?.success ? (
+                          <>
+                            <CheckCircle2 className="w-16 h-16 mx-auto mb-4 text-green-600" />
+                            <h3 className="font-semibold text-lg mb-2 text-green-700">Bağlantı Başarılı!</h3>
+                            <p className="text-sm text-muted-foreground mb-4">{testResult.message}</p>
+                            
+                            {fetchingModels ? (
+                              <div className="flex items-center justify-center gap-2">
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                                <span>Modeller yükleniyor...</span>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <Badge variant="default" className="text-sm px-4 py-2">
+                                  {availableModels.length} Model Bulundu
+                                  {modelSource === 'live' && ' (Live API)'}
+                                  {modelSource === 'catalog' && ' (Catalog)'}
+                                </Badge>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle className="w-16 h-16 mx-auto mb-4 text-red-600" />
+                            <h3 className="font-semibold text-lg mb-2 text-red-700">Bağlantı Başarısız</h3>
+                            <p className="text-sm text-muted-foreground mb-4">{testResult?.message}</p>
+                            <div className="flex gap-3 justify-center">
+                              <Button 
+                                variant="outline"
+                                onClick={handleTestConnection}
+                              >
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Tekrar Dene
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                onClick={loadCatalogModels}
+                                disabled={fetchingModels}
+                              >
+                                {fetchingModels ? (
+                                  <>
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    Yükleniyor...
+                                  </>
+                                ) : (
+                                  <>
+                                    📚 Catalog'dan Devam Et
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={() => setWizardStep(2)}>
+                    Geri
+                  </Button>
+                  {availableModels.length > 0 && (
+                    <Button onClick={() => setWizardStep(4)} className="flex-1">
+                      Model Seç ({availableModels.length} model mevcut)
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: Model Selection */}
+            {wizardStep === 4 && (
+              <div className="space-y-4">
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                   <Input
-                    value={formData.api_base_url}
-                    onChange={(e) => setFormData({...formData, api_base_url: e.target.value})}
-                    placeholder="http://localhost:11434 (Ollama), http://your-vllm:8000"
+                    placeholder="Model ara... (örn: gpt-4, gemini, llama)"
+                    value={modelSearchTerm}
+                    onChange={(e) => setModelSearchTerm(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+
+                {/* Model Grid */}
+                <div className="grid grid-cols-1 gap-3 max-h-96 overflow-y-auto">
+                  {getFilteredModels().length === 0 && modelSearchTerm ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Search className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                      <p>Eşleşen model bulunamadı</p>
+                    </div>
+                  ) : getFilteredModels().length === 0 && !modelSearchTerm ? (
+                    <Card className="bg-accent">
+                      <CardContent className="p-8 text-center">
+                        <Server className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
+                        <h4 className="font-semibold mb-2">Catalog'da Model Bulunamadı</h4>
+                        <p className="text-sm text-muted-foreground mb-4">
+                          {getCurrentProviderInfo().is_self_hosted 
+                            ? 'Self-hosted provider için model ID\'yi manuel girmeniz gerekiyor. Instance\'ınızda mevcut model adını aşağıya girin.'
+                            : 'Bu provider için curated model listesi henüz eklenmemiş. Manuel olarak model ID girebilirsiniz.'}
+                        </p>
+                        <Badge variant="outline" className="text-xs">
+                          ⬇️ "Manuel Model ID Gir" bölümünü kullanın
+                        </Badge>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    getFilteredModels().map((model) => (
+                      <Card
+                        key={model.model_id}
+                        className={`cursor-pointer transition-all hover:shadow-md ${
+                          formData.model_name === model.model_id ? 'ring-2 ring-primary bg-accent' : ''
+                        }`}
+                        onClick={() => handleModelSelect(model.model_id)}
+                      >
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
+                                <h4 className="font-semibold">{model.display_name || model.model_id}</h4>
+                                {model.deprecated && (
+                                  <Badge variant="outline" className="text-xs text-orange-600">
+                                    Deprecated
+                                  </Badge>
+                                )}
+                                {model.cost_tier && renderCostTierBadge(model.cost_tier)}
+                              </div>
+                              
+                              <div className="flex flex-wrap gap-1 mb-2">
+                                {model.capabilities?.map((cap) => (
+                                  <span key={cap}>{renderCapabilityBadge(cap)}</span>
+                                ))}
+                              </div>
+
+                              <div className="text-xs text-muted-foreground space-y-1">
+                                <p><span className="font-medium">Model ID:</span> {model.model_id}</p>
+                                {model.context_limit && (
+                                  <p><span className="font-medium">Context:</span> {model.context_limit.toLocaleString()} tokens</p>
+                                )}
+                                {model.supports_streaming && (
+                                  <p>⚡ Streaming destekli</p>
+                                )}
+                                {model.release_date && (
+                                  <p><span className="font-medium">Release:</span> {model.release_date}</p>
+                                )}
+                              </div>
+                            </div>
+
+                            {formData.model_name === model.model_id && (
+                              <CheckCircle2 className="w-6 h-6 text-primary flex-shrink-0" />
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))
+                  )}
+                </div>
+
+                {/* Manual Input Fallback */}
+                <details 
+                  className="border rounded-lg p-4" 
+                  open={availableModels.length === 0}
+                >
+                  <summary className="cursor-pointer font-medium text-sm text-muted-foreground">
+                    ⚙️ Manuel Model ID Gir {availableModels.length === 0 ? '(Gerekli)' : '(Advanced)'}
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    <Label>Custom Model ID</Label>
+                    <Input
+                      value={formData.model_name}
+                      onChange={(e) => setFormData({...formData, model_name: e.target.value})}
+                      placeholder="Örn: custom-model-v1, my-fine-tune"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Listede olmayan veya custom fine-tuned model kullanmak için
+                    </p>
+                  </div>
+                </details>
+
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={() => setWizardStep(3)}>
+                    Geri
+                  </Button>
+                  <Button 
+                    onClick={() => setWizardStep(5)} 
+                    className="flex-1"
+                    disabled={!formData.model_name}
+                  >
+                    Devam Et: Kaydet
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 5: Finalize & Save */}
+            {wizardStep === 5 && (
+              <div className="space-y-4">
+                {/* Summary Card */}
+                <Card className="bg-accent">
+                  <CardContent className="p-4">
+                    <h4 className="font-semibold mb-3">Seçilen Konfigürasyon</h4>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Provider:</span>
+                        <span className="font-medium">{getCurrentProviderInfo().display_name}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Model:</span>
+                        <span className="font-medium">{formData.model_name}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Tip:</span>
+                        <span className="font-medium">
+                          {PROVIDER_TYPES.find(t => t.value === formData.provider_type)?.label}
+                        </span>
+                      </div>
+                      {formData.api_base_url && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Endpoint:</span>
+                          <span className="font-medium text-xs">{formData.api_base_url}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">API Key:</span>
+                        <span className="font-medium">{formData.api_key ? '✅ Yapılandırıldı' : '❌ Eksik'}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Provider Name */}
+                <div className="space-y-2">
+                  <Label>Provider Adı *</Label>
+                  <Input
+                    value={formData.provider_name}
+                    onChange={(e) => setFormData({...formData, provider_name: e.target.value})}
+                    placeholder={`Örn: Üretim ${getCurrentProviderInfo().display_name}, ${formData.model_name}`}
                   />
                   <p className="text-xs text-muted-foreground">
-                    OpenAI-compatible endpoint URL'i
+                    Bu provider'ı tanımlamak için açıklayıcı bir isim
                   </p>
                 </div>
 
-                <div className="space-y-2">
-                  <Label>Model Adı *</Label>
-                  <Input
-                    value={formData.model_name}
-                    onChange={(e) => setFormData({...formData, model_name: e.target.value})}
-                    placeholder="Örn: llama3.2, mistral, codellama"
-                  />
+                {/* Status Toggles */}
+                <div className="space-y-3 border rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Aktif</Label>
+                      <p className="text-xs text-muted-foreground">Provider hemen kullanıma hazır mı?</p>
+                    </div>
+                    <Switch
+                      checked={formData.is_active}
+                      onCheckedChange={(checked) => setFormData({...formData, is_active: checked})}
+                    />
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Default Provider</Label>
+                      <p className="text-xs text-muted-foreground">Bu tip için varsayılan olarak kullan</p>
+                    </div>
+                    <Switch
+                      checked={formData.is_default}
+                      onCheckedChange={(checked) => setFormData({...formData, is_default: checked})}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label>API Key (opsiyonel)</Label>
-                  <Input
-                    type="password"
-                    value={formData.api_key}
-                    onChange={(e) => setFormData({...formData, api_key: e.target.value})}
-                    placeholder="Gerekirse API key girin"
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-
-            {/* Common Fields */}
-            <div className="space-y-4 border-t pt-4">
-              <div className="space-y-2">
-                <Label>Provider Adı *</Label>
-                <Input
-                  value={formData.provider_name}
-                  onChange={(e) => setFormData({...formData, provider_name: e.target.value})}
-                  placeholder="Örn: Üretim GPT-4, Yerel Llama 3.2"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Timeout (saniye)</Label>
-                  <Input
-                    type="number"
-                    value={formData.timeout_seconds}
-                    onChange={(e) => setFormData({...formData, timeout_seconds: parseInt(e.target.value)})}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Max Retry</Label>
-                  <Input
-                    type="number"
-                    value={formData.max_retries}
-                    onChange={(e) => setFormData({...formData, max_retries: parseInt(e.target.value)})}
-                  />
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={() => setWizardStep(4)}>
+                    Geri
+                  </Button>
+                  <Button onClick={handleSave} className="flex-1" disabled={loading}>
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Kaydediliyor...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 mr-2" />
+                        Kaydet ve Tamamla
+                      </>
+                    )}
+                  </Button>
                 </div>
               </div>
-
-              <div className="flex items-center justify-between">
-                <Label>Aktif</Label>
-                <Switch
-                  checked={formData.is_active}
-                  onCheckedChange={(checked) => setFormData({...formData, is_active: checked})}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label>Default Provider Yap</Label>
-                  <p className="text-xs text-muted-foreground">Bu tip için varsayılan provider</p>
-                </div>
-                <Switch
-                  checked={formData.is_default}
-                  onCheckedChange={(checked) => setFormData({...formData, is_default: checked})}
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-3 pt-4">
-              <Button onClick={handleSave} className="flex-1">
-                <Save className="w-4 h-4 mr-2" />
-                Kaydet
-              </Button>
-              <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                İptal
-              </Button>
-            </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>

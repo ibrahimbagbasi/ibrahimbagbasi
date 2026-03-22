@@ -17,7 +17,57 @@ import httpx
 router = APIRouter(prefix="/api/admin/ai-providers", tags=["AI Providers"])
 
 @router.get("", response_model=List[AIProviderResponse])
-
+async def list_ai_providers(
+    provider_type: Optional[str] = None,
+    scope: Optional[str] = None,
+    include_inactive: bool = False,
+    current_user: dict = Depends(get_current_active_user)
+):
+    """List all AI providers with masked secrets"""
+    db = get_db()
+    
+    query = {}
+    if provider_type:
+        query["provider_type"] = provider_type
+    if scope:
+        query["scope"] = scope
+    if not include_inactive:
+        query["is_active"] = True
+    
+    providers = await db.ai_providers.find(query, {"_id": 0}).to_list(1000)
+    
+    # Convert to response models
+    responses = []
+    for provider in providers:
+        encrypted_creds = provider.get("encrypted_credentials", {})
+        responses.append(AIProviderResponse(
+            id=provider["id"],
+            provider_type=provider["provider_type"],
+            provider_family=provider["provider_family"],
+            provider_name=provider["provider_name"],
+            model_name=provider["model_name"],
+            api_base_url=provider.get("api_base_url"),
+            scope=provider["scope"],
+            scope_id=provider.get("scope_id"),
+            is_active=provider["is_active"],
+            is_default=provider["is_default"],
+            fallback_provider_id=provider.get("fallback_provider_id"),
+            health_status=provider.get("health_status", "unknown"),
+            test_status=provider.get("test_status"),
+            last_tested_at=provider.get("last_tested_at"),
+            last_used_at=provider.get("last_used_at"),
+            total_requests=provider.get("total_requests", 0),
+            failed_requests=provider.get("failed_requests", 0),
+            discovered_models=provider.get("discovered_models", []),
+            models_fetched_at=provider.get("models_fetched_at"),
+            has_api_key="api_key" in encrypted_creds,
+            has_api_secret="api_secret" in encrypted_creds,
+            provider_settings=provider.get("provider_settings", {}),
+            created_at=provider["created_at"],
+            updated_at=provider["updated_at"]
+        ))
+    
+    return responses
 
 # ============== PROVIDER CATALOG ENDPOINTS ==============
 
@@ -106,58 +156,6 @@ async def fetch_models_live(
     
     return result
 
-async def list_ai_providers(
-    provider_type: Optional[str] = None,
-    scope: Optional[str] = None,
-    include_inactive: bool = False,
-    current_user: dict = Depends(get_current_active_user)
-):
-    """List all AI providers with masked secrets"""
-    db = get_db()
-    
-    query = {}
-    if provider_type:
-        query["provider_type"] = provider_type
-    if scope:
-        query["scope"] = scope
-    if not include_inactive:
-        query["is_active"] = True
-    
-    providers = await db.ai_providers.find(query, {"_id": 0}).to_list(1000)
-    
-    # Convert to response models
-    responses = []
-    for provider in providers:
-        encrypted_creds = provider.get("encrypted_credentials", {})
-        responses.append(AIProviderResponse(
-            id=provider["id"],
-            provider_type=provider["provider_type"],
-            provider_family=provider["provider_family"],
-            provider_name=provider["provider_name"],
-            model_name=provider["model_name"],
-            api_base_url=provider.get("api_base_url"),
-            scope=provider["scope"],
-            scope_id=provider.get("scope_id"),
-            is_active=provider["is_active"],
-            is_default=provider["is_default"],
-            fallback_provider_id=provider.get("fallback_provider_id"),
-            health_status=provider.get("health_status", "unknown"),
-            test_status=provider.get("test_status"),
-            last_tested_at=provider.get("last_tested_at"),
-            last_used_at=provider.get("last_used_at"),
-            total_requests=provider.get("total_requests", 0),
-            failed_requests=provider.get("failed_requests", 0),
-            discovered_models=provider.get("discovered_models", []),
-            models_fetched_at=provider.get("models_fetched_at"),
-            has_api_key="api_key" in encrypted_creds,
-            has_api_secret="api_secret" in encrypted_creds,
-            provider_settings=provider.get("provider_settings", {}),
-            created_at=provider["created_at"],
-            updated_at=provider["updated_at"]
-        ))
-    
-    return responses
-
 @router.post("", response_model=AIProviderResponse)
 async def create_or_update_provider(
     provider_data: AIProviderCreate,
@@ -210,7 +208,6 @@ async def create_or_update_provider(
         )
         
         updated = await db.ai_providers.find_one({"id": existing["id"]}, {"_id": 0})
-        provider_id = existing["id"]
     else:
         # Create new
         new_provider = AIProvider(
