@@ -5,9 +5,84 @@ import { analyticsAPI } from '../services/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import {
-  BarChart3, TrendingUp, Rss, FileText, RefreshCw, Loader2
-} from 'lucide-react';
+import { BarChart3, TrendingUp, Rss, FileText, RefreshCw, Loader2 } from 'lucide-react';
+
+// Helper functions for data transformation
+const calculateBarWidth = (count, maxCount) => {
+  if (!maxCount || maxCount === 0) return 0;
+  const percentage = (count / maxCount) * 100;
+  return Math.min(100, percentage);
+};
+
+const formatTrustScore = (score) => {
+  const numScore = score || 0;
+  return (numScore * 100).toFixed(0);
+};
+
+// Stat Card Component
+const StatCard = ({ icon: Icon, value, label, bgColor, textColor }) => (
+  <Card>
+    <CardContent className="p-4">
+      <div className="flex items-center gap-3">
+        <div className={`p-2 rounded-lg ${bgColor}`}>
+          <Icon className={`h-5 w-5 ${textColor}`} />
+        </div>
+        <div>
+          <p className="text-2xl font-bold">{value}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+);
+
+// Keyword Item Component
+const KeywordItem = ({ item, index, maxCount }) => {
+  const barWidth = calculateBarWidth(item.count, maxCount);
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium w-6">{index + 1}.</span>
+        <Badge variant="outline">{item._id}</Badge>
+      </div>
+      <div className="flex items-center gap-4">
+        <span className="text-sm text-muted-foreground">{item.count} haber</span>
+        <div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-primary rounded-full" style={{ width: `${barWidth}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Category Item Component  
+const CategoryItem = ({ item }) => {
+  const trustScore = formatTrustScore(item.avg_trust_score);
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-sm">{item._id}</span>
+      <div className="flex items-center gap-4">
+        <span className="text-sm text-muted-foreground">{item.count} haber</span>
+        <span className="text-sm font-medium">Güven: {trustScore}%</span>
+      </div>
+    </div>
+  );
+};
+
+// Source Row Component
+const SourceRow = ({ source }) => {
+  const trustScore = formatTrustScore(source.avg_trust);
+  const variant = source.avg_trust >= 0.7 ? 'success' : 'warning';
+  return (
+    <tr className="border-b last:border-0">
+      <td className="py-2">{source.source_name}</td>
+      <td className="text-right py-2">{source.items_count}</td>
+      <td className="text-right py-2">
+        <Badge variant={variant}>{trustScore}%</Badge>
+      </td>
+    </tr>
+  );
+};
 
 const Analytics = () => {
   const { t } = useTranslation();
@@ -49,6 +124,17 @@ const Analytics = () => {
     );
   }
 
+  // Extract values safely
+  const sourcesActive = dashboard?.sources_active || 0;
+  const itemsIngested = dashboard?.items_ingested || 0;
+  const clustersCreated = dashboard?.clusters_created || 0;
+  const postsPublished = dashboard?.posts_published || 0;
+
+  // Get keywords and categories
+  const topKeywords = trends?.top_keywords || [];
+  const categoryTrends = trends?.category_trends || [];
+  const maxKeywordCount = topKeywords.length > 0 ? topKeywords[0].count : 0;
+
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
@@ -65,58 +151,10 @@ const Analytics = () => {
 
       {/* Overview Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/10">
-                <Rss className="h-5 w-5 text-blue-500" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{dashboard?.sources_active || 0}</p>
-                <p className="text-xs text-muted-foreground">Aktif Kaynak</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-500/10">
-                <FileText className="h-5 w-5 text-green-500" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{dashboard?.items_ingested || 0}</p>
-                <p className="text-xs text-muted-foreground">Toplanan İçerik</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-500/10">
-                <BarChart3 className="h-5 w-5 text-purple-500" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{dashboard?.clusters_created || 0}</p>
-                <p className="text-xs text-muted-foreground">Haber Kümesi</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-orange-500/10">
-                <TrendingUp className="h-5 w-5 text-orange-500" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{dashboard?.posts_published || 0}</p>
-                <p className="text-xs text-muted-foreground">Yayınlanan</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard icon={Rss} value={sourcesActive} label="Aktif Kaynak" bgColor="bg-blue-500/10" textColor="text-blue-500" />
+        <StatCard icon={FileText} value={itemsIngested} label="Toplanan İçerik" bgColor="bg-green-500/10" textColor="text-green-500" />
+        <StatCard icon={BarChart3} value={clustersCreated} label="Haber Kümesi" bgColor="bg-purple-500/10" textColor="text-purple-500" />
+        <StatCard icon={TrendingUp} value={postsPublished} label="Yayınlanan" bgColor="bg-orange-500/10" textColor="text-orange-500" />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -129,28 +167,10 @@ const Analytics = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {trends?.top_keywords?.length > 0 ? (
+            {topKeywords.length > 0 ? (
               <div className="space-y-3">
-                {trends.top_keywords.slice(0, 10).map((item, index) => (
-                  <div key={index} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium w-6">{index + 1}.</span>
-                      <Badge variant="outline">{item._id}</Badge>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-muted-foreground">
-                        {item.count} haber
-                      </span>
-                      <div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-primary rounded-full"
-                          style={{ 
-                            width: `${Math.min(100, (item.count / trends.top_keywords[0].count) * 100)}%` 
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                {topKeywords.slice(0, 10).map((item, index) => (
+                  <KeywordItem key={item._id || index} item={item} index={index} maxCount={maxKeywordCount} />
                 ))}
               </div>
             ) : (
@@ -168,22 +188,10 @@ const Analytics = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {trends?.category_trends?.length > 0 ? (
+            {categoryTrends.length > 0 ? (
               <div className="space-y-3">
-                {trends.category_trends.map((item, index) => (
-                  <div key={index} className="flex items-center justify-between">
-                    <span className="text-sm">
-                      {t(`categories.${item._id}`) || item._id}
-                    </span>
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-muted-foreground">
-                        {item.count} haber
-                      </span>
-                      <span className="text-sm font-medium">
-                        Güven: {((item.avg_trust_score || 0) * 100).toFixed(0)}%
-                      </span>
-                    </div>
-                  </div>
+                {categoryTrends.map((item, index) => (
+                  <CategoryItem key={item._id || index} item={item} />
                 ))}
               </div>
             ) : (
@@ -214,15 +222,7 @@ const Analytics = () => {
                 </thead>
                 <tbody>
                   {sourcePerf.map((source, index) => (
-                    <tr key={index} className="border-b last:border-0">
-                      <td className="py-2">{source.source_name}</td>
-                      <td className="text-right py-2">{source.items_count}</td>
-                      <td className="text-right py-2">
-                        <Badge variant={source.avg_trust >= 0.7 ? 'success' : 'warning'}>
-                          {((source.avg_trust || 0) * 100).toFixed(0)}%
-                        </Badge>
-                      </td>
-                    </tr>
+                    <SourceRow key={source._id || index} source={source} />
                   ))}
                 </tbody>
               </table>

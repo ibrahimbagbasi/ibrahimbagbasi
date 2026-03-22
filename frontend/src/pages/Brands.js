@@ -8,7 +8,7 @@ import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { toast } from '../hooks/use-toast';
 import {
-  Building2, Plus, Twitter, Instagram, Video, Link, LinkOff,
+  Building2, Plus, Twitter, Instagram, Video, Link, Unlink,
   Loader2, Trash2, Settings
 } from 'lucide-react';
 
@@ -376,7 +376,7 @@ const Brands = () => {
                             variant="outline"
                             onClick={() => handleDisconnect(account.id)}
                           >
-                            <LinkOff className="h-4 w-4 mr-1" />
+                            <Unlink className="h-4 w-4 mr-1" />
                             Bağlantıyı Kes
                           </Button>
                         ) : (
