@@ -9,12 +9,103 @@ from models import (
     AIProviderMapping, AITaskType
 )
 from services.encryption_service import encryption_service
+from services.model_catalog import get_provider_info, get_models_by_provider, get_models_for_provider_type, PROVIDER_CATALOG
+from services.model_fetcher import model_fetcher
 from auth import get_current_active_user
 import httpx
 
 router = APIRouter(prefix="/api/admin/ai-providers", tags=["AI Providers"])
 
 @router.get("", response_model=List[AIProviderResponse])
+
+
+# ============== PROVIDER CATALOG ENDPOINTS ==============
+
+@router.get("/catalog")
+async def get_provider_catalog():
+    """Get full provider catalog with capabilities"""
+    catalog = {}
+    
+    for family, info in PROVIDER_CATALOG.items():
+        catalog[family] = {
+            "display_name": info["display_name"],
+            "logo": info.get("logo", "🤖"),
+            "supports_model_fetch": info.get("supports_model_fetch", False),
+            "requires_api_key": info.get("requires_api_key", True),
+            "default_base_url": info.get("default_base_url", ""),
+            "is_self_hosted": info.get("is_self_hosted", False),
+            "capabilities": [cap.value for cap in info.get("capabilities", [])]
+        }
+    
+    return catalog
+
+@router.get("/catalog/{provider_family}/models")
+async def get_provider_models(
+    provider_family: str,
+    provider_type: Optional[str] = None
+):
+    """Get curated model list for a provider, optionally filtered by provider type"""
+    if provider_type:
+        models = get_models_for_provider_type(provider_family, provider_type)
+    else:
+        models = get_models_by_provider(provider_family)
+    
+    if not models:
+        return {
+            "success": False,
+            "models": [],
+            "source": "catalog",
+            "message": "Bu provider için model listesi bulunamadı"
+        }
+    
+    return {
+        "success": True,
+        "models": models,
+        "source": "catalog",
+        "message": f"{len(models)} model bulundu"
+    }
+
+@router.post("/{provider_id}/fetch-models")
+async def fetch_models_live(
+    provider_id: str,
+    current_user = Depends(get_current_active_user)
+):
+    """Fetch available models from provider API (live discovery)"""
+    db = get_db()
+    
+    provider = await db.ai_providers.find_one({"id": provider_id}, {"_id": 0})
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider bulunamadı")
+    
+    # Decrypt credentials
+    try:
+        encrypted_creds = provider.get("encrypted_credentials", {})
+        credentials = encryption_service.decrypt_credentials(encrypted_creds)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Credential hatası: {str(e)}")
+    
+    # Fetch models
+    result = await model_fetcher.fetch_models_from_provider(
+        provider_family=provider["provider_family"],
+        api_key=credentials.get("api_key"),
+        api_base_url=provider.get("api_base_url")
+    )
+    
+    # Store discovered models in provider record
+    if result["success"] and result["source"] == "live":
+        await db.ai_providers.update_one(
+            {"id": provider_id},
+            {
+                "$set": {
+                    "discovered_models": result["models"],
+                    "models_fetched_at": datetime.now(timezone.utc),
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+    
+    return result
+
 async def list_ai_providers(
     provider_type: Optional[str] = None,
     scope: Optional[str] = None,
@@ -56,6 +147,8 @@ async def list_ai_providers(
             last_used_at=provider.get("last_used_at"),
             total_requests=provider.get("total_requests", 0),
             failed_requests=provider.get("failed_requests", 0),
+            discovered_models=provider.get("discovered_models", []),
+            models_fetched_at=provider.get("models_fetched_at"),
             has_api_key="api_key" in encrypted_creds,
             has_api_secret="api_secret" in encrypted_creds,
             provider_settings=provider.get("provider_settings", {}),
@@ -163,6 +256,8 @@ async def create_or_update_provider(
         last_used_at=updated.get("last_used_at"),
         total_requests=updated.get("total_requests", 0),
         failed_requests=updated.get("failed_requests", 0),
+        discovered_models=updated.get("discovered_models", []),
+        models_fetched_at=updated.get("models_fetched_at"),
         has_api_key="api_key" in encrypted_creds,
         has_api_secret="api_secret" in encrypted_creds,
         provider_settings=updated.get("provider_settings", {}),

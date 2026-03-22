@@ -721,6 +721,8 @@ class AIProviderCreate(AIProviderBase):
 class AIProvider(AIProviderBase):
     id: str = Field(default_factory=generate_uuid)
     encrypted_credentials: Dict[str, str] = Field(default_factory=dict)
+    discovered_models: List[Dict[str, Any]] = Field(default_factory=list)
+    models_fetched_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     created_by: Optional[str] = None
@@ -744,6 +746,8 @@ class AIProviderResponse(BaseModel):
     last_used_at: Optional[datetime]
     total_requests: int
     failed_requests: int
+    discovered_models: List[Dict[str, Any]] = Field(default_factory=list)
+    models_fetched_at: Optional[datetime]
     # Masked
     has_api_key: bool = False
     has_api_secret: bool = False
