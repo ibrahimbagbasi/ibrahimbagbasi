@@ -1,165 +1,48 @@
-# 🏆 Premium Salon Booking Platform
+# SignalForge AI News Engine
 
-A production-ready barber/salon booking platform with modern design, featuring customer site and comprehensive admin panel.
+**Yapay Zeka Destekli Haber Otomasyonu Platformu**
 
-## 🚀 Quick Start with Docker
+SignalForge, otonom haber keşfi, doğrulama, Türkçe içerik üretimi ve çoklu platform yayınlama için tasarlanmış üretim kalitesinde bir SaaS platformudur.
 
-### Prerequisites
-- Docker Engine 20.10+
-- Docker Compose 2.0+
+## 🚀 Özellikler
 
-### Production Mode (Recommended)
+### Haber Toplama & İşleme
+- **Kaynak Yönetimi**: RSS feed'leri ve Google News RSS entegrasyonu
+- **İçerik Toplama**: Otomatik haber toplama ve deduplikasyon
+- **Kümeleme**: Benzer haberleri otomatik gruplama
+- **Doğrulama**: Risk değerlendirme ve çoklu kaynak doğrulama
 
-Start all services with one command:
+### AI İçerik Üretimi
+- **Türkçe Post Üretimi**: GPT-5.2 ile platform-native içerik
+- **Thread Desteği**: X (Twitter) için thread formatı
+- **Görsel Üretimi**: Gemini Nano Banana mimarisi (hazır)
+- **Ses Stratejisi**: Seslendirme script ve altyazı zamanlaması
 
-```bash
-docker compose up --build
-```
+### Yayınlama & Analitik
+- **Zamanlama**: Akıllı zamanlama ve kuyruk yönetimi
+- **Yayınlama**: X platformu desteği (Instagram/TikTok mimarisi hazır)
+- **Analitik**: Performans takibi ve trend analizi
+- **Dashboard**: Türkçe admin paneli
 
-Services will be available at:
-- **Frontend**: http://localhost:5173
-- **Backend API**: http://localhost:8000
-- **API Docs (Swagger)**: http://localhost:8000/docs
-- **Health Check**: http://localhost:8000/api/health
+## 🔧 Teknoloji Stack
 
-To run in detached mode:
-```bash
-docker compose up -d --build
-```
+- **Backend**: FastAPI, Python 3.11
+- **Frontend**: React 18, Tailwind CSS
+- **Database**: MongoDB
+- **AI**: Emergent LLM (GPT-5.2, Gemini)
 
-To stop services:
-```bash
-docker compose down
-```
+## 📋 Kurulum
 
-To stop and remove volumes (⚠️ deletes all data):
-```bash
-docker compose down -v
-```
-
-### Development Mode (Hot Reload)
-
-For development with live code updates:
-
-```bash
-docker compose -f docker-compose.dev.yml up --build
-```
-
-This mode provides:
-- ✅ Hot reload for backend (uvicorn --reload)
-- ✅ Hot reload for frontend (yarn start)
-- ✅ Source code mounted as volumes
-- ✅ MongoDB port exposed (27017) for local tools
-
-To stop development services:
-```bash
-docker compose -f docker-compose.dev.yml down
-```
-
-## 📦 What's Included
-
-### Services
-- **MongoDB**: Persistent database with health checks
-- **Backend**: FastAPI with JWT auth, Stripe payments, notifications
-- **Frontend**: React with modern UI, i18n (Turkish), booking wizard
-
-### Features
-- ✅ Zero double-booking with atomic slot holds
-- ✅ Multi-step booking wizard (service → staff → date/time → payment)
-- ✅ Admin panel with appointment management
-- ✅ Stripe payment integration (test mode)
-- ✅ Coupon and loyalty points system
-- ✅ ICS calendar integration (download + subscription feed)
-- ✅ Email/SMS/WhatsApp notifications (architecture ready)
-- ✅ Turkish localization (i18n ready)
-
-## 🔧 Configuration
-
-### Environment Variables
-
-#### Backend (.env)
-```env
-MONGO_URL=mongodb://mongo:27017
-DB_NAME=salon_booking
-JWT_SECRET=your-secret-key-change-in-production
-STRIPE_API_KEY=sk_test_emergent
-TIMEZONE=Europe/Istanbul
-```
-
-#### Frontend (.env)
-```env
-REACT_APP_BACKEND_URL=http://localhost:8000
-```
-
-See `.env.example` files in `backend/` and `frontend/` for all available options.
-
-### Default Credentials
-- **Admin**: admin@salon.com / admin123
-- **Test Coupons**: WELCOME10, SUMMER20, VIP50
-
-## 🧪 Testing the Setup
-
-After starting with Docker:
-
-1. **Check Backend Health**:
-   ```bash
-   curl http://localhost:8000/api/health
-   # Should return: {"ok":true,"status":"healthy"}
-   ```
-
-2. **Check Frontend**:
-   - Open http://localhost:5173
-   - Should see the landing page
-
-3. **Check API Docs**:
-   - Open http://localhost:8000/docs
-   - Explore all available endpoints
-
-4. **Test Admin Login**:
-   - Go to http://localhost:5173/auth
-   - Login with: admin@salon.com / admin123
-   - Access admin panel
-
-## 🔍 Logs and Debugging
-
-View logs for all services:
-```bash
-docker compose logs -f
-```
-
-View logs for specific service:
-```bash
-docker compose logs -f backend
-docker compose logs -f frontend
-docker compose logs -f mongo
-```
-
-Check running containers:
-```bash
-docker compose ps
-```
-
-Execute commands in containers:
-```bash
-# Backend shell
-docker compose exec backend sh
-
-# Frontend shell
-docker compose exec frontend sh
-
-# MongoDB shell
-docker compose exec mongo mongosh
-```
-
-## 🛠️ Local Development (Without Docker)
-
-If you prefer running services locally:
+### Gereksinimler
+- Python 3.11+
+- Node.js 18+
+- MongoDB
 
 ### Backend
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn server:app --reload --port 8000
+python server.py
 ```
 
 ### Frontend
@@ -169,179 +52,102 @@ yarn install
 yarn start
 ```
 
-### MongoDB
-```bash
-# Using Docker
-docker run -d -p 27017:27017 --name salon_mongo mongo:7.0
-
-# Or install MongoDB locally
-```
-
-## 📊 Database Management
-
-### Seed Database
-```bash
-# Inside backend container or locally
-python /app/scripts/seed.py
-```
-
-This creates:
-- 6 sample services (haircuts, beard trim, shave, coloring, treatment)
-- 4 staff members with specialties
-- 3 active coupons
-- Default working hours
-- Admin account
-
-### Backup Database
-```bash
-docker compose exec mongo mongodump --out=/data/backup
-docker compose cp mongo:/data/backup ./backup
-```
-
-### Restore Database
-```bash
-docker compose cp ./backup mongo:/data/backup
-docker compose exec mongo mongorestore /data/backup
-```
-
-## 🏗️ Architecture
+## 🔐 Demo Hesabı
 
 ```
-┌─────────────────┐      ┌─────────────────┐      ┌─────────────────┐
-│                 │      │                 │      │                 │
-│   Frontend      │─────▶│   Backend       │─────▶│   MongoDB       │
-│   (React)       │      │   (FastAPI)     │      │                 │
-│   Port: 5173    │      │   Port: 8000    │      │   Port: 27017   │
-│                 │      │                 │      │                 │
-└─────────────────┘      └─────────────────┘      └─────────────────┘
-        │                        │
-        │                        │
-        ▼                        ▼
-  Nginx (Prod)           Uvicorn + MongoDB
-  SPA Routing            JWT + Stripe + i18n
+Email: demo@signalforge.com
+Şifre: Demo123456
 ```
 
-## 📱 Tech Stack
-
-### Frontend
-- React 18
-- React Router
-- TailwindCSS + shadcn/ui
-- i18next (Turkish)
-- TanStack Query
-- Axios
-
-### Backend
-- FastAPI (Python 3.11)
-- Motor (Async MongoDB)
-- JWT Authentication
-- Stripe SDK
-- Twilio (SMS/WhatsApp)
-- APScheduler
-
-### Infrastructure
-- Docker & Docker Compose
-- MongoDB 7.0
-- Nginx (Production)
-
-## 🚨 Troubleshooting
-
-### Port Already in Use
-```bash
-# Check what's using the port
-lsof -i :5173
-lsof -i :8000
-
-# Kill the process
-kill -9 <PID>
-```
-
-### Backend Not Connecting to MongoDB
-```bash
-# Check if mongo is healthy
-docker compose ps
-
-# View mongo logs
-docker compose logs mongo
-
-# Restart services
-docker compose restart backend
-```
-
-### Frontend Can't Reach Backend
-- Ensure CORS_ORIGINS includes http://localhost:5173
-- Check backend logs: `docker compose logs backend`
-- Verify REACT_APP_BACKEND_URL is set correctly
-
-### Database Persistence Issues
-```bash
-# Check volumes
-docker volume ls
-
-# Recreate volumes (⚠️ deletes data)
-docker compose down -v
-docker compose up --build
-```
-
-## 📝 Project Structure
+## 📁 Proje Yapısı
 
 ```
-salon-booking/
+/app
 ├── backend/
-│   ├── server.py              # FastAPI app entry point
-│   ├── models.py              # Pydantic models
-│   ├── auth.py                # JWT authentication
-│   ├── database.py            # MongoDB connection
-│   ├── booking_service.py     # Booking logic
-│   ├── availability_service.py # Slot calculation
-│   ├── payment_service.py     # Stripe integration
-│   ├── notification_service.py # Email/SMS/WhatsApp
-│   ├── admin_routes.py        # Admin endpoints
-│   ├── requirements.txt       # Python dependencies
-│   ├── Dockerfile            # Production image
-│   └── Dockerfile.dev        # Development image
-├── frontend/
-│   ├── src/
-│   │   ├── App.js            # Main React app
-│   │   ├── pages/            # Page components
-│   │   ├── contexts/         # React contexts
-│   │   ├── i18n/             # Translations
-│   │   └── utils/            # Utilities
-│   ├── package.json          # Node dependencies
-│   ├── Dockerfile           # Production image
-│   ├── Dockerfile.dev       # Development image
-│   └── nginx.conf           # Nginx config
-├── scripts/
-│   └── seed.py              # Database seeding
-├── docker-compose.yml        # Production compose
-├── docker-compose.dev.yml    # Development compose
-└── README.md                # This file
+│   ├── server.py           # Ana FastAPI uygulaması
+│   ├── database.py         # MongoDB bağlantısı
+│   ├── models.py           # Pydantic modelleri
+│   ├── auth.py             # JWT kimlik doğrulama
+│   ├── services/           # İş mantığı servisleri
+│   │   ├── user_service.py
+│   │   ├── ingestion_service.py
+│   │   ├── clustering_service.py
+│   │   ├── content_service.py
+│   │   ├── image_service.py
+│   │   ├── audio_service.py
+│   │   ├── scheduling_service.py
+│   │   ├── analytics_service.py
+│   │   └── brand_service.py
+│   └── routes/             # API endpoint'leri
+│       ├── auth_routes.py
+│       ├── source_routes.py
+│       ├── story_routes.py
+│       ├── content_routes.py
+│       ├── schedule_routes.py
+│       ├── brand_routes.py
+│       └── analytics_routes.py
+└── frontend/
+    └── src/
+        ├── pages/          # React sayfaları
+        ├── components/     # UI bileşenleri
+        ├── contexts/       # React context'leri
+        ├── services/       # API çağrıları
+        └── i18n/           # Türkçe çeviriler
 ```
 
-## 🔒 Security Notes
+## 🔌 API Endpoints
 
-⚠️ **Before deploying to production**:
+| Endpoint | Açıklama |
+|----------|----------|
+| POST /api/auth/register | Kullanıcı kaydı |
+| POST /api/auth/login | Giriş |
+| GET /api/sources | Kaynak listesi |
+| POST /api/sources/run-ingestion | İçerik toplama |
+| GET /api/stories/clusters | Haber kümeleri |
+| POST /api/content/generate-post | Post üretimi |
+| POST /api/schedule | Zamanlama |
+| GET /api/analytics/dashboard | Dashboard verisi |
 
-1. Change `JWT_SECRET` to a strong random value
-2. Use production Stripe keys (not test keys)
-3. Enable HTTPS/TLS
-4. Restrict CORS origins to your domain
-5. Set up proper firewall rules
-6. Use environment-specific configs
-7. Enable MongoDB authentication
-8. Review all .env files
+## ⚠️ Önemli Notlar
 
-## 📄 License
+### Mock Durumları
+- **X (Twitter) Yayınlama**: Mock modda çalışıyor (gerçek API credential'ları gerekiyor)
+- **Görsel Üretimi**: Fallback grafik kullanıyor (production'da Gemini aktif)
+- **Hesap Bağlantısı**: Mock bağlantı (OAuth entegrasyonu gerekiyor)
 
-© 2025 Salon Booking Platform. All rights reserved.
+### Güvenlik
+- Sadece onaylı ve uyumlu veri kanalları kullanılmakta
+- Telif hakkı korumalı görseller kullanılmamakta
+- Platform kurallarına uyum sağlanmakta
 
-## 🤝 Support
+## 📊 Veritabanı Şeması
 
-For issues or questions:
-- Check logs: `docker compose logs`
-- Review this README
-- Check `/app/TURKCE_CEVIRI_RAPORU.md` for Turkish localization status
+- users
+- workspaces
+- workspace_members
+- brands
+- connected_accounts
+- sources
+- ingested_items
+- story_clusters
+- verification_records
+- generated_posts
+- generated_assets
+- generated_audio
+- schedules
+- publish_logs
+- analytics_snapshots
+
+## 🔜 Sonraki Adımlar
+
+1. X (Twitter) OAuth entegrasyonu
+2. Instagram API entegrasyonu
+3. TikTok API entegrasyonu
+4. Gerçek Gemini Nano Banana görsel üretimi
+5. Otomatik zamanlama döngüsü (cron)
+6. A/B test sistemi
+7. Webhook desteği
 
 ---
 
-**Made with ❤️ using FastAPI, React, and Docker**
+**Made with ❤️ for Turkish news automation**
